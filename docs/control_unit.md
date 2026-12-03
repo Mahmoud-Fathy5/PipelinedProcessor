@@ -53,19 +53,20 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 | Output Signal | Stage Used | Equation (`instructions.md` §4) | Status / Notes |
 |---|---|---|---|
 | `IS_HLT?` | Decode (`HLT FSM`) | `IsSYS AND F0` | **Confirmed:** Latches `HLT FSM` only when `NOT ConditionalJump AND NOT MEM/WB.RET`; immediately drops `HLT_EN`/`HLT_PC_EN`, gates `Inject HWINT`, bubbles `ID/EX1`, and clears only on `RST` |
-| `MOVS` | EX1 (`Forwarding Unit`) | `IsALU AND op1 AND op0` (`"00111"`) | `[Pending Decode/EX1 Review]` Disables ALU-to-ALU forwarding from prior `MOV` |
-| `ALUSrc` | EX1 (`MUX[Z-36]`) | `op4` | `[Pending EX1 Review]` Selects `imm32` over `ReadData2(Forwarded)` |
-| `OutOp` | EX1 (`OUT Port`) | `IsIO AND NOT F0` | `[Pending EX1 Review]` Enables `OUT.PORT <= ReadData2(Forwarded)` |
-| `InOp` | MEM (`MUX[-172]`) | `IsIO AND F0` | `[Pending MEM Review]` Selects `IN Port` into `MEM/WB` |
-| `FlagWrite` | EX1 (`CCR REG`) | `IsALU AND NOT (F2 AND F1 AND F0)` | `[Pending EX1 Review]` Z/N write enable |
-| `CarryWrite` | EX1 (`CCR REG`) | `(IsALU AND NOT F2) OR (IsSYS AND F1)` | `[Pending EX1 Review]` C write enable (`SETC` forces `C=1`) |
-| `Branch` / `CondJump` | EX2 (`MUX[v-40]`) | `IsCTL AND op4 AND NOT (F2 AND F1) AND NOT INT` | `[Pending EX2 Review]` Conditional `JZ`/`JN`/`JC` in EX2 (`JMP`/`CALL` resolve in ID) |
+| `MOVS` | EX1 (`Forwarding Unit`) | `IsALU AND op1 AND op0` (`"00111"`) | **Confirmed:** Masks `EX1/EX2` forwarding only (from its `MOV` partner) |
+| `ALUSrc` | EX1 (`MUX[Z-36]`) | `op4` | **Confirmed:** Selects `imm32` over `ReadData2(Forwarded)` |
+| `OutOp` | EX1 (`OUT Port`) | `IsIO AND NOT F0` | **Confirmed:** Enables `OUT.PORT <= ReadData2(Forwarded)` |
+| `InOp` | EX1 (`MUX[AJkUFUV-pGmjdCgnBkmP-109]`) | `IsIO AND F0` | **Confirmed:** Selects `IN Port` (`AJkUFUV-pGmjdCgnBkmP-108`) into EX1 ALU input B (`FUNC = 111`, `PASS B`); 0 stalls, does not propagate to `EX1/EX2.M`/`EX2/MEM.M` |
+| `FlagWrite` | EX1 (`CCR REG`) | `IsALU AND NOT (F2 AND F1 AND F0)` | **Confirmed:** `{Z, N}` write enable (`Z_EN`/`N_EN` gated with `NOT ConditionalJump` in EX1) |
+| `CarryWrite` | EX1 (`CCR REG`) | `(IsALU AND NOT F2) OR SETC` | **Confirmed:** `C` write enable (`C_EN` gated with `NOT ConditionalJump` in EX1) |
+| `SETC` | EX1 (`Carry_in`) | `IsSYS AND F1` | **Confirmed:** Forces `Carry_in = ALU_C OR SETC = 1` into `MUX[-477]` |
+| `CondJump` | EX2 (`AND[AJkUFUV-pGmjdCgnBkmP-166]`) | `IsCTL AND op4 AND NOT (F2 AND F1)` | **Confirmed:** Qualifies `MUX[v-40]` for `JZ`/`JN`/`JC` only (`JMP`/`CALL`/`INT`/`HWINT` resolve in ID) |
 | `MemRead` | MEM (`MUX[-126]`) | `(IsMEM AND NOT F0) OR (IsCTL AND NOT op4 AND NOT F0)` | `[Pending MEM Review]` `POP`, `LDD`, `RET`, `RTI` |
 | `MemWrite` | MEM (`MUX[-122]`) | `(IsMEM OR IsCTL) AND F0` | `[Pending MEM Review]` `PUSH`, `STD`, `CALL`, `INT`, `HWINT` |
 | `MemoryOP` | MEM (`MUX[Db-3]`) | `MemRead OR MemWrite` | `[Pending MEM Review]` Structural hazard signal |
 | `StackOp` | MEM (`SP`, `MUX[nq-5]`) | `(IsMEM AND NOT op4) OR (IsCTL AND (NOT op4 OR F0))` | `[Pending MEM Review]` Enables SP update & selects SP address (`FUNC[0]` selects `+1`/`-1`) |
 | `CALL` | MEM (`+2` `wZ-386`) | `IsCTL AND op4 AND F0 AND NOT INT` | `[Pending MEM Review]` Selects `PC+2` push value |
 | `Interrupt` / `PushFlags` | MEM | `INT` | `[Pending Interrupt/MEM Review]` Pushes `PC(+1)` + `CCR` |
-| `RET` / `RTI` | `RET/RTI OR`, MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0`; `RTI = IsCTL AND NOT op4 AND F1` | `RET_RTI` feeds `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`) to squash post-`RET` fetches until `MEM/WB.RET` loads `PC` `[Pending EX1/WB Review for RTI CCR restore]` |
+| `RET` / `RTI` | `RET/RTI OR`, MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0` *(no separate `RTI` CU output)* | `RET_RTI` feeds `RET/RTI OR` (`-90`); `RTI` is derived later in EX2 as `EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-pGmjdCgnBkmP-122`) → `EX2/MEM.WB` → `MEM/WB.WB` (`2 FFs`) |
 | `MemToReg` | WB (`MUX[b-14]`) | `IsMEM AND NOT F0` | `[Pending WB/Decode Review]` Also Load-Use hazard flag |
 | `RegWrite` | WB (`RegFile`) | `(IsALU AND NOT (IsALU AND NOT op1 AND op0)) OR InOp OR (IsMEM AND NOT F0)` | `[Pending WB Review]` Excludes `CMP` |

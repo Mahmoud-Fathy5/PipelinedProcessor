@@ -35,7 +35,7 @@ Opcode bits: `[4]` = two-word, `[3:2]` = class, `[1:0]` = variant.
 | Opcode | Group name | Class `[3:2]` | Words | FUNC → Instruction |
 | --- | --- | :---: | :---: | --- |
 | `00000` | SYS | 00 | 1 | `000` NOP, `001` HLT, `010` SETC |
-| `00001` | IO | 00 | 1 | `000` OUT, `001` IN |
+| `00001` | IO | 00 | 1 | `000` OUT, `111` IN |
 | `00100` | ALU | 01 | 1 | `000` ADD, `001` SUB, `010` INC, `100` AND, `101` NOT, `111` MOV |
 | `00101` | CMP | 01 | 1 | `001` CMP (SUB without writeback) |
 | `00110` | SWAP | 01 | 1 | `111` SWAP (expanded into MOV + MOVS) |
@@ -63,7 +63,7 @@ Every instruction uses the same first-word layout (see section 2.1):
 | NOT Rdst | 1 | `00100` | Rdst | - | Rdst | `101` |
 | INC Rdst | 1 | `00100` | Rdst | - | Rdst | `010` |
 | OUT Rsrc | 1 | `00001` | - | Rsrc | - | `000` |
-| IN Rdst | 1 | `00001` | - | - | Rdst | `001` |
+| IN Rdst | 1 | `00001` | - | - | Rdst | `111` |
 | **Two Operands** | | | | | | |
 | MOV Rsrc, Rdst | 1 | `00100` | - | Rsrc | Rdst | `111` |
 | SWAP Rsrc, Rdst | 1 | `00110` | - | Rsrc | Rdst | `111` |
@@ -192,10 +192,10 @@ The FUNC field is sent to the ALU as its operation select.
 | `100` | A AND B | yes | no | AND |
 | `101` | NOT A | yes | no | NOT |
 | `110` | A >> B | yes | no | SHR |
-| `111` | pass B | no | no | MOV, SWAP, MOVS, LDM |
+| `111` | pass B | no | no | MOV, SWAP, MOVS, LDM, IN |
 
 - **C update enable = `~FUNC[2]`**, and **Z/N update enable = `FUNC != 111`**. The flag-write logic is therefore 2 gates and needs no per-instruction table.
-- `PASS B` makes MOV, MOVS and LDM the same operation (B is a register for MOV/MOVS, the immediate for LDM), and none of them touches the flags.
+- `PASS B` makes MOV, MOVS, LDM and IN the same ALU operation (B is a register for MOV/MOVS, the immediate for LDM, or `IN.PORT` for IN), and none of them touches the flags.
 - CMP has FUNC = SUB; the opcode (`00101`) only turns off register write-back.
 - `SHL`/`SHR` FUNC values in the ALU opcode (`00100`) and `SUB`/`INC`/`AND`/`NOT` FUNC values in ALUI (`10100`) are legal for the hardware but are never emitted.
 
@@ -233,8 +233,9 @@ The FUNC field is sent to the ALU as its operation select.
 | FUNC | SYS (`00000`) | IO (`00001`) |
 | :---: | --- | --- |
 | `000` | NOP | OUT |
-| `001` | HLT | IN |
+| `001` | HLT | - |
 | `010` | SETC | - |
+| `111` | - | IN |
 
 ## 4. Control Unit Derivation
 
@@ -260,7 +261,7 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 | `HLT` | `IsSYS & F0` | |
 | `SETC` | `IsSYS & F1` | Sets C |
 | `OutOp` | `IsIO & ~F0` | |
-| `InOp` | `IsIO & F0` | |
+| `InOp` | `IsIO & F0` | Selects `IN.PORT` onto ALU input B in EX1 (`PASS B`, `FUNC = 111`) |
 | `CMP` | `IsALU & ~op1 & op0` | |
 | `SWP` | `IsALU & op1 & ~op0` | Splits into MOV + MOVS |
 | `MOVS` | `IsALU & op1 & op0` | Also the "disable ALU-to-ALU forwarding" signal |
@@ -280,15 +281,15 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 | `PushFlags` | `INT` | Flags are saved on interrupts only |
 | `TargetFromVector` | `INT` | `INT UNIT` fetches `M[vector]` into `F2` (`Mem.ReadData`) for `DEMUX` |
 | `VectorAddr[1:0]` | `{~HW, HW OR IDX}` | 1 = hardware, 2/3 = INT 0/1 |
-| `RET/RTI` (load PC from stack) | `IsCTL & ~op4 & ~F0` | |
+| `RET/RTI` (load PC from stack) | `IsCTL & ~op4 & ~F0` | Derived in EX2: `RTI = EX1/EX2.RET/RTI & F1` (restores CCR in `MEM/WB`) |
 | `ReadA` / `ReadB` | `CU` → `HAZERD DETECTION UNIT` | `ReadA = (IsALU & ~(F2 & F1 & F0)) OR (IsMEM & op4)`; `ReadB = (IsALU & ~op4 & ((~F1 & ~(F2 & F0)) OR (F1 & F0))) OR (IsMEM & F0) OR OutOp` | Qualifies 3-stage Load-Use hazard (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) so unused `000` fields never false-stall on `R0` loads |
 
 ## 5. Why This Makes the Pipeline Easier
 
 - **Fetch / IF-ID (2-stage F1/F2):** `op4` tells the front end (`Imm32 And not F2invalid`) to route Word 2 (or `M[vector]` for `INT`/`HWINT`) from `F2` via `DEMUX`, and `W8_IMM32 = op4 AND F2_invalid` stalls `IF/ID` for 1 cycle if `EX2/MEM.MemoryOP` delayed the fetch.
-- **Forwarding unit:** it always compares `ID/EX.A`, `ID/EX.B` against `EX/MEM.D`, `MEM/WB.D`. There are no per-instruction field muxes, and the write address is just three bits carried down the pipe. `MOVS` masks only the forwarding path from its MOV partner.
-- **ALU / EX1:** `FUNC` goes into the ALU as-is, and flag enables come from `FUNC[2]` and `FUNC == 111`.
-- **Decode & EX2 (branch + address):** Unconditional `JMP`, `CALL`, `INT`, and `HWINT` resolve early in **Decode (ID)** using `Jump or Call` and the `DEMUX` immediate/vector output (`F2` → `PC`), while conditional `JZ`, `JN`, `JC` resolve in **EX2** using `FUNC[2:1]` directly into `mux4(Z, N, C, 0)` (higher priority than ID jumps). Both LDD and STD use "base in A + offset", with store data always on port B.
+- **Forwarding unit:** it always compares `ID/EX.A`, `ID/EX.B` against `EX/MEM.D`, `MEM/WB.D` (with priority `EX1/EX2 > EX2/MEM > MEM/WB`, and `EX1/EX2` / `EX2/MEM` suppressed when `MemToReg = 1`). There are no per-instruction field muxes, and the write address is just three bits carried down the pipe. `MOVS` masks only `EX1/EX2` forwarding from its MOV partner (preserving `EX2/MEM` and `MEM/WB` forwarding). `IN` runs in EX1 via `PASS B` (`FUNC = 111`), so `IN` forwards from `EX1/EX2` with 0 stalls.
+- **ALU / EX1:** `FUNC` goes into the ALU as-is, and flag enables come from `FUNC[2]` and `FUNC == 111` (`FlagWrite = IsALU & ~(F2 & F1 & F0)`, `CarryWrite = (IsALU & ~F2) OR SETC`, `SETC = IsSYS & F1`), gated by `NOT ConditionalJump` when EX2 clears a branch flag. `CCR REG` feeds EX2 (`MUX[v-40]`) and `EX2/MEM.CCR` directly (not latched inside `EX1/EX2`), and `MEM/WB.RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`.
+- **Decode & EX2 (branch + address):** Unconditional `JMP`, `CALL`, `INT`, and `HWINT` resolve early in **Decode (ID)** using `Jump or Call` and the `DEMUX` immediate/vector output (`F2` → `PC`), while conditional `JZ`, `JN`, `JC` resolve in **EX2** using `FUNC[2:1]` directly into `mux4(Z, N, C, 0)` (higher priority than ID jumps) and clear the tested `Z`/`N`/`C` bit in `CCR REG` when taken. Both LDD and STD use "base in A + offset", with store data always on port B.
 - **Interrupts & `INT UNIT`:** `INT UNIT` inspects `F2_Inst[5:3]` (plus `IF/ID.Inst[5:3]` when `F2_invalid = 1` for `MemoryOP` retry) and redirects `F1` to `M[1/2/3]` so `M[vector]` arrives in `F2` right as `INT`/`HWINT` enters Decode, reusing `DEMUX` + `Jump or Call`. `Inject HWINT` fires only on clean F2 cycles (`Pending Flag & ~HWINT EXIST & ~F2_invalid & ~Imm32`), and `HWINT PENDING FF` is cleared (`REST`) only when `EX2/MEM.HWINT` commits in MEM so flushed interrupts auto-re-inject.
 - **Structural hazard:** `MemOp` covers every instruction that uses the memory (PUSH, POP, LDD, STD, CALL, INT, HWINT, RET, RTI), so fetch yields to memory with one signal.
 - **Load-use hazard:** `MemToReg` (= `LDD`/`POP`) across all three pre-WB stages (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) stalls `IF/ID` (`Stall_ID`) when matched against `IF/ID.A`/`IF/ID.B` qualified by `ReadA`/`ReadB`, because `LDD`/`POP` calculates its address in EX2 and reads synchronous M10K `Mem` in MEM (data is available for forwarding only at `MEM/WB`).

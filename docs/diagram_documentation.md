@@ -27,7 +27,7 @@ The schematic follows the re-encoded ISA in [instructions.md](instructions.md):
 
 ## 2. Fetch Stage — F1/F2 Timing, Stall Recovery, Flush & `INT UNIT` (Confirmed)
 
-> Detailed module docs: [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · [forwarding_unit.md](forwarding_unit.md)
+> Detailed module docs: [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · [forwarding_unit.md](forwarding_unit.md) · [int_unit.md](int_unit.md) · [hlt_fsm.md](hlt_fsm.md) · [pipeline_registers.md](pipeline_registers.md)
 
 ### 2.1 Two-Stage Fetch (`F1` before `Mem`, `F2` after synchronous `Mem`)
 Because `Mem` is a synchronous M10K RAM ([VHDL_STYLE_GUIDE.md](../agents/VHDL_STYLE_GUIDE.md#L165-L173)), data appears one cycle after `Mem.Address` is driven:
@@ -115,14 +115,60 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 
 ---
 
-## 4. Execute-1 Stage (`ID/EX1`, `Forwarding Unit` & MUXes, `ALU`, `ALUSrc`, `OUT Port`, `CCR REG`) `[In Progress]`
+## 4. Execute-1 Stage (`ID/EX1`, `Forwarding Unit` & MUXes, `ALU`, `ALUSrc`, `OUT Port`, `CCR REG`) (Confirmed)
 
-- **Pending Items:** `FORWARDING UNIT` priority/gating (`EX1/EX2`, `EX2/MEM`, `MEM/WB`, `MOVS`, `MemToReg`) & `IN Port` stage placement (`MEM` vs `EX1`), `CCR REG` / `MUX[-477]` (`RTI` vs `RET`, `SETC`, `JZ`/`JN`/`JC` flag clear, `EN`), and `ALU` `FUNC[2:0]` target connection.
+### 4.1 `FORWARDING UNIT` (`lMy2ZUsteP7GXWfD9EDb-101`) & EX1 `IN Port` (`PASS B`, Confirmed)
+- **EX1 `IN Port` (`Diagram-updated.drawio.xml` verified):** `IN` (`opcode = 00001`, re-encoded to `FUNC = 111` `PASS B`) reads `IN Port` (`AJkUFUV-pGmjdCgnBkmP-108`) in EX1 via `MUX[AJkUFUV-pGmjdCgnBkmP-109]` (`InOP` from `ID/EX1.EX1`, placed after `ALUSrc` `MUX[Z-36]` so `InOP` overrides `imm32` into ALU Input B `AJkUFUV-pGmjdCgnBkmP-113`). Its value flows into `EX1/EX2.CalculatedValue` and forwards with **0 stalls** (MEM-stage `MUX[-172]` removed; `EX2/MEM_body` connects directly to `JUNC(-263)`).
+- **`FORWARDING UNIT` Rules:**
+  - Wired inputs `EX1/EX2.MemToReg` (`AJkUFUV-pGmjdCgnBkmP-116`) and `EX2/MEM.MemToReg` (`-118`) suppress forwarding from in-flight loads before `MEM/WB` (`MUX[b-14]`).
+  - Priority: **`EX1/EX2 > EX2/MEM > MEM/WB`**.
+  - `ID/EX1.MOVS` (`fv-309`) masks **only** `EX1/EX2` forwarding (`EX1_EX2_Fwd_En = EX1/EX2.RegWrite AND NOT EX1/EX2.MemToReg AND NOT ID/EX1.MOVS`), preserving `EX2/MEM` and `MEM/WB` forwarding. *(Full details in [forwarding_unit.md](forwarding_unit.md).)*
+
+### 4.2 `CCR REG` (`pxEL5e6bgHbEdCMaS-wZ-473`), `SETC`, Direct EX2 Read & Branch Clearing (Confirmed)
+- **Direct EX2 Read (`Diagram-updated.drawio.xml` verified):** `CCR REG` (`CCR[2:0] = {C, N, Z}`) drives `JUNC(-106)` directly via `Bp7aH2Xenu6jLRE5qLfv-93` (bypassing `EX1/EX2`; `Bp7aH2Xenu6jLRE5qLfv-107` removed), feeding EX2 `MUX[v-40]` and `EX2/MEM.CCR` (`Bp7aH2Xenu6jLRE5qLfv-98`).
+- **`MUX[-477]` Inputs (`wZ-479`, `AJkUFUV-142`, `wZ-486`):** Selects between normal/SETC flags (`Z, N flags` and `Carry (ALU Or SETC)`) and `Mem.ReadData[31:29]` (fixing `[32:30]`), controlled by **`MEM/WB RTI`** (`wZ-489` from `JUNC(-147)`).
+- **All EX1 / CCR Boolean Equations:**
+  - `ALUSrc     = op4` (`ID/EX1.EX1` → `MUX[Z-36]`)
+  - `OutOp      = IsIO AND NOT F0` (`ID/EX1.EX1` → `OUT Port`)
+  - `InOp       = IsIO AND F0` (`ID/EX1.EX1` → `MUX[AJkUFUV-pGmjdCgnBkmP-109]`)
+  - `MOVS       = IsALU AND op1 AND op0` (`ID/EX1.EX1` → `FORWARDING UNIT`)
+  - `FlagWrite  = IsALU AND NOT (F2 AND F1 AND F0)` (`ID/EX1.EX1` → `CCR REG`)
+  - `CarryWrite = (IsALU AND NOT F2) OR SETC` (`ID/EX1.EX1` → `CCR REG`)
+  - `SETC       = IsSYS AND F1` (`ID/EX1.EX1` → `Carry_in`)
+  - `Carry_in   = ALU_C OR SETC` (bit `[2]` into `MUX[-477]`)
+  - `Clear_Z    = ConditionalJump AND NOT FUNC[2] AND NOT FUNC[1]` (`FUNC[2:1] = "00"` → `CCR[0] <= 0`)
+  - `Clear_N    = ConditionalJump AND NOT FUNC[2] AND FUNC[1]` (`FUNC[2:1] = "01"` → `CCR[1] <= 0`)
+  - `Clear_C    = ConditionalJump AND FUNC[2] AND NOT FUNC[1]` (`FUNC[2:1] = "10"` → `CCR[2] <= 0`)
+  - `Z_EN       = (FlagWrite AND NOT ConditionalJump) OR MEM/WB.RTI OR Clear_Z`
+  - `N_EN       = (FlagWrite AND NOT ConditionalJump) OR MEM/WB.RTI OR Clear_N`
+  - `C_EN       = (CarryWrite AND NOT ConditionalJump) OR MEM/WB.RTI OR Clear_C`
+  - `CCR_next[i] = '0'` when `Clear[i] = 1` else `MUX[-477][i]` (`RST = 1` clears `CCR[2:0] <= "000"`).
+- **Remaining Minor Diagram Cleanups (EX1/EX2 boundary):**
+  - Remove duplicate `'Carry (ALU Or SETC)'` wire (`AJkUFUV-pGmjdCgnBkmP-153`).
+  - Connect `FlagWrite`, `CarryWrite`, and `SETC` out of `ID/EX1.EX1` (`lMy2ZUsteP7GXWfD9EDb-49`) instead of leaving `AJkUFUV-135`/`-136` open; snap `EDb-75` (`Func[2:0]`) onto `ALU`.
+  - Connect `AJkUFUV-131` (`EX1/EX2 RTI`) into `EX2/MEM.WB` and fix `AJkUFUV-117` label typo `'EX/1EX2 MemToReg'`.
 
 ---
 
-## 5. Remaining Diagram Sections `[Pending Review]`
+## 5. Execute-2 Stage (`EX1/EX2`, Address `ADDER`, Branch Resolution MUX) (Confirmed)
 
-- **Execute-2 Stage (`EX1/EX2`, Address `ADDER`, Branch Resolution MUX):** `[Pending Review]`
-- **Memory Stage (`EX2/MEM`, `SP Unit`, `StoreData` & CCR packing, `IN Port`, `MEM/WB`):** `[Pending Review]`
+- **Conditional Branch Resolution (`Diagram-updated.drawio.xml` verified):**
+  - `MUX[Bp7aH2Xenu6jLRE5qLfv-40]` selects from `{00: CCR[0] (Z), 01: CCR[1] (N), 10: CCR[2] (C), 11: '0'}` using `EX1/EX2.FUNC[2:1]` (`Bp7aH2Xenu6jLRE5qLfv-89`), matching `JZ=00`, `JN=01`, `JC=10`.
+  - `AND` (`AJkUFUV-pGmjdCgnBkmP-166`) gates the MUX output with `EX1/EX2.CondJump` (`AJkUFUV-pGmjdCgnBkmP-173` from `lMy2ZUsteP7GXWfD9EDb-52`):
+    `ConditionalJump = EX1/EX2.CondJump AND MUX[v-40]_out`
+    preventing non-branch instructions with `FUNC[2:1] = "00"` from triggering when `Z = 1`.
+  - `ConditionalJump` (`JUNC(v-43)`) drives `OR[v-35]`, `MUX[l0-2]` (`Conditional Immediate`), `HAZERD DETECTION UNIT`, `HLT FSM`, and `CCR REG` flag clearing (`Clear_Z/N/C`).
+- **Effective Address Calculation (`ADDER` `4NL-17fKrg2pSqvsIYHU-38`):** Computes `EX1/EX2.ReadData1(Forwarded) + EX1/EX2.Immediate-Offset` (`imm32`) for `LDD`/`STD` into `EX2/MEM.CalculatedAddress`. *(Note: `ADDER` coordinates in XML are visually connected via draw.io geometry.)*
+- **`RTI` Derivation:** `EX1/EX2.RTI = EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-pGmjdCgnBkmP-122`) → `EX2/MEM.WB`.
+
+---
+
+## 6. Memory Stage (`EX2/MEM`, `SP Unit`, `StoreData` & CCR Packing, `MEM/WB`) `[In Progress]`
+
+- **Pending Items:** `SP` pre-increment (`SP + 1`) address on `POP`/`RET`/`RTI` & `SP` reset (`4095`) + removing stale `CU → MUX[nq-5]` wire (`EDb-98`), `StoreData` `MUX[Z-61]` + `PC`/`PC+1`/`PC+2` + `CCR[31:29]` packing (`r` / `PC Store` control from `EX2/MEM.M`).
+
+---
+
+## 7. Remaining Diagram Sections `[Pending Review]`
+
 - **Write-Back Stage & Global Reset/Flush:** `[Pending Review]`
