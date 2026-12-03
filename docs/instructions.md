@@ -126,11 +126,11 @@ All instructions share one layout, and each instruction simply leaves some field
 
 **Word 2 in memory (only if `opcode[4] = 1` and `INT = 0`; for `INT = 1`, `INT UNIT` supplies `M[vector]` into `F2`)**
 
-| Bits | `[31:16]` | `[15:0]` |
-| --- | :---: | :---: |
-| Field | RESERVED (0) | IMM / OFFSET / TARGET |
+| Bits | `[31:0]` |
+| --- | :---: |
+| Field | IMM32 / OFFSET / TARGET |
 
-The 16-bit value in `[15:0]` is sign-extended to 32 bits by hardware (one sign extender, used by IADD, SHL/SHR amount, LDM, LDD/STD offsets). Branch/CALL targets use the low 12 bits as the PC value (4K-word memory).
+Word 2 is carried directly from `Mem.ReadData[31:0]` through `DEMUX` as a full 32-bit `imm32` (no hardware `SignExtend` block; branch/CALL targets and `LDD`/`STD` addresses use the low 12 bits for 4K-word memory).
 
 ### 2.2 Register-Field Roles
 
@@ -281,7 +281,7 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 | `TargetFromVector` | `INT` | `INT UNIT` fetches `M[vector]` into `F2` (`Mem.ReadData`) for `DEMUX` |
 | `VectorAddr[1:0]` | `{~HW, HW OR IDX}` | 1 = hardware, 2/3 = INT 0/1 |
 | `RET/RTI` (load PC from stack) | `IsCTL & ~op4 & ~F0` | |
-| `RTI` (restore CCR) | `IsCTL & ~op4 & F1` | |
+| `ReadA` / `ReadB` | `CU` → `HAZERD DETECTION UNIT` | `ReadA = (IsALU & ~(F2 & F1 & F0)) OR (IsMEM & op4)`; `ReadB = (IsALU & ~op4 & ((~F1 & ~(F2 & F0)) OR (F1 & F0))) OR (IsMEM & F0) OR OutOp` | Qualifies 3-stage Load-Use hazard (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) so unused `000` fields never false-stall on `R0` loads |
 
 ## 5. Why This Makes the Pipeline Easier
 
@@ -291,9 +291,10 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 - **Decode & EX2 (branch + address):** Unconditional `JMP`, `CALL`, `INT`, and `HWINT` resolve early in **Decode (ID)** using `Jump or Call` and the `DEMUX` immediate/vector output (`F2` → `PC`), while conditional `JZ`, `JN`, `JC` resolve in **EX2** using `FUNC[2:1]` directly into `mux4(Z, N, C, 0)` (higher priority than ID jumps). Both LDD and STD use "base in A + offset", with store data always on port B.
 - **Interrupts & `INT UNIT`:** `INT UNIT` inspects `F2_Inst[5:3]` (plus `IF/ID.Inst[5:3]` when `F2_invalid = 1` for `MemoryOP` retry) and redirects `F1` to `M[1/2/3]` so `M[vector]` arrives in `F2` right as `INT`/`HWINT` enters Decode, reusing `DEMUX` + `Jump or Call`. `Inject HWINT` fires only on clean F2 cycles (`Pending Flag & ~HWINT EXIST & ~F2_invalid & ~Imm32`), and `HWINT PENDING FF` is cleared (`REST`) only when `EX2/MEM.HWINT` commits in MEM so flushed interrupts auto-re-inject.
 - **Structural hazard:** `MemOp` covers every instruction that uses the memory (PUSH, POP, LDD, STD, CALL, INT, HWINT, RET, RTI), so fetch yields to memory with one signal.
-- **Load-use hazard:** `MemToReg` (= loads) in ID/EX is the only qualifier the hazard detection unit needs.
-- **Flush / bubble:** a bubble is all-zero control, the same as NOP, so flush = clearing the control bits of the pipeline register.
-- **SWAP:** the control unit expands `SWAP Rsrc, Rdst` into `MOV Rsrc, Rdst` followed by `MOVS Rdst, Rsrc` (the B and D fields exchanged). MOVS reads the old value of Rdst without forwarding from the MOV, and while the two micro-ops are issued IF/ID is held for one cycle.
+- **Load-use hazard:** `MemToReg` (= `LDD`/`POP`) across all three pre-WB stages (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) stalls `IF/ID` (`Stall_ID`) when matched against `IF/ID.A`/`IF/ID.B` qualified by `ReadA`/`ReadB`, because `LDD`/`POP` calculates its address in EX2 and reads synchronous M10K `Mem` in MEM (data is available for forwarding only at `MEM/WB`).
+- **RET / RTI drain:** while `RET` or `RTI` travels `IF/ID → ID/EX1 → EX1/EX2 → EX2/MEM`, `RET/RTI OR` (`RET/RTI_in_pipe`) flushes `Mux[Z-82]` to `NOP` (and blocks `Inject HWINT`) until `MEM/WB.RET` loads `M[SP+1]` into `PC` and sets `F2_flush`.
+- **Flush / bubble:** a bubble is all-zero control, the same as NOP, so flush = clearing the control bits of the pipeline register (`EX2/MEM` and `MEM/WB` only flush on `RST`).
+- **SWAP:** `SWAP Rsrc, Rdst` executes as `MOV Rsrc, Rdst` on cycle 1 while `MUX[-103]` injects `MOVS Rdst, Rsrc` (opcode `00111`, B and D fields exchanged from `IF/ID`) into `IF/ID` for cycle 2. MOVS reads the old value of Rdst without ALU-to-ALU forwarding from the MOV, and the front end re-fetches `PC_F2` unless `F2_invalid = 1` (where `Flush_IF_ID` is gated with `NOT IS_SWP?` so `MOVS` enters `IF/ID` seamlessly).
 
 ## 6. Encoding Examples
 
@@ -316,8 +317,8 @@ All opcodes not listed in section 1.1 are **reserved** and must not be emitted b
 
 ## 8. Notes and Points to Confirm
 
-- **Hazard qualification:** because unused fields are `000`, a load into R0 followed by an instruction with an unused A/B field would look like a dependency. Forwarding is harmless there, but the load-use stall should be qualified with "instruction really reads A / reads B", or you can accept the occasional extra stall.
+- **Hazard qualification:** implemented in `CU` + `HAZERD DETECTION UNIT` via `ReadA` / `ReadB` gating across `ID/EX1`, `EX1/EX2`, and `EX2/MEM`, so unused `000` fields never cause false Load-Use stalls after `LDD`/`POP` into `R0`.
 - **SHR carry:** the spec lists C only for SHL (the register list says shifts may change C). The table above follows the instruction list (SHR changes Z/N only), so confirm with the TA. If SHR must update C, swap the FUNC codes so that `FUNC[2]` still equals "no carry".
-- **LDM extension:** the spec says `R[Rdst] ← Imm<15:0>`. The design sign-extends through the shared extender; if a zero-extended LDM is required, gate the extender with `FUNC == 111 & op4`.
+- **Immediate / LDM width:** The project spec defines 16-bit immediates (`Imm<15:0>`), whereas the current schematic passes Word 2 directly as a full 32-bit `imm32` with no hardware `SignExtend` block. *(If 16-bit sign-extension is added in VHDL later, insert one `SignExtend` on `DEMUX` → `imm32`.)*
 - **Saved flags:** the spec preserves flags for interrupts, and CALL does not push them. This design pushes flags only when `INT` = 1 and restores them with RTI.
 - **Changes from the previous table:** MOVS now has its own opcode (`00111`); `INT`, `HW` and `IDX` bits were added above FUNC in every instruction word; INT moved from the CTRL opcode into the CALL opcode as a one-word variant, and HWINT was added as the hardware-injected interrupt instruction; INT's index moved from `FUNC[2]` to `IDX` (bit 5). The Phase 1 instruction-bit diagrams and the pipeline-register bit counts need to be updated to match.

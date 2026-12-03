@@ -16,18 +16,26 @@
 | `ConditionalJump` | EX2 `JUNC(v-43)` (`Zw-133`) | **Confirmed** | Taken conditional branch (`JZ`/`JN`/`JC`) resolved in EX2 |
 | `JUMP/CALL` (`OR[v-35]`) | `OR[v-35]` (`Zw-128`, `Zw-131`) | **Confirmed** | `ConditionalJump OR UnConditionalJump/Call` (used inside `Redirect_Active`) |
 | `RST` | `JUNC(-121)` (`Zw-124`) | **Confirmed** | Master reset |
-| `MEM/WB.RET` | `MEM/WB` (`wZ-152`) | `[Pending Review]` | `RET`/`RTI` ready to load `PC` from `Mem.ReadData` |
+| `HLT_halted` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-47`) | **Confirmed (Wired)** | Asserted when `HLT` enters Decode un-flushed (`IS_HLT? & ~ConditionalJump & ~MEM/WB.RET`); forces `NOP` into `ID/EX1` while older instructions drain |
+| `MEM/WB.RET` | `MEM/WB` (`wZ-152`) | **Confirmed** | `RET`/`RTI` in WB (`Redirect_Active` loads `PC` from `Mem.ReadData` and flushes `F2`) |
+| `RET/RTI_in_pipe` | `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-104`) | **Confirmed (Wired)** | `CU.RET_RTI OR ID/EX1.RET_RTI OR EX1/EX2.RET_RTI OR EX2/MEM.RET_RTI`; squashes post-`RET`/`RTI` fetches at `Mux[Z-82]` |
 | `MEM/WB.MemoryOP` | `MEM/WB.MemOP` (`fv-231`) | **Confirmed** | Moved to `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) |
-| `IF/ID` fields (`A`, `B`) & `ID/EX1` Load-Use (`MemToReg`, `D`) | `IF/ID`, `ID/EX1` | **`[Pending Decode Review]`** | Needed for Load-Use hazard detection (`Stall_ID`) — not yet wired in diagram |
+| `IF/ID.A`, `IF/ID.B` | `IF/ID` (`AJkUFUV-pGmjdCgnBkmP-48`) | **Confirmed (Wired)** | 3-bit source register fields for Load-Use comparison |
+| `Read A`, `Read B` | `CU` (`AJkUFUV-pGmjdCgnBkmP-51`) | **Confirmed (Wired)** | Qualifiers from `CU` so unused `000` fields never false-stall on `R0` loads |
+| `ID/EX1.MemToReg`, `ID/EX1.D` | `ID/EX1` (`-63`, `-60`) | **Confirmed (Wired)** | Load-Use check for `LDD`/`POP` in EX1 |
+| `EX1/EX2.MemToReg`, `EX1/EX2.D` | `EX1/EX2` (`-70`, `-72`) | **Confirmed (Wired)** | Load-Use check for `LDD`/`POP` in EX2 (address calc stage) |
+| `EX2/MEM.MemToReg`, `EX2/MEM.D` | `EX2/MEM` (`-78`, `-86`) | **Confirmed (Wired)** | Load-Use check for `LDD`/`POP` in MEM (synchronous `Mem` read appears at `MEM/WB`) |
 
 ---
 
-## 2. Internal Signals & Exact Boolean Equations (Fetch / Front-End Confirmed)
+## 2. Internal Signals & Exact Boolean Equations (Fetch & Load-Use Confirmed)
 
 | Signal | Equation | Meaning |
 |---|---|---|
-| `LoadUse_Stall` | `[Pending Decode Review]` | Will assert when `ID/EX1` is `LDD`/`POP` (`MemToReg = 1`) and `IF/ID` reads `ID/EX1.D` |
-| `Stall_ID` | `W8_IMM32 OR LoadUse_Stall` *(+ any pending `RET`/`INT` hold)* | Holds `IF/ID` and injects `NOP` into `ID/EX1` |
+| `LoadUse_Match_A` | `ReadA AND ((ID/EX1.MemToReg AND ID/EX1.D = IF/ID.A) OR (EX1/EX2.MemToReg AND EX1/EX2.D = IF/ID.A) OR (EX2/MEM.MemToReg AND EX2/MEM.D = IF/ID.A))` | True when `IF/ID` reads `A` from an in-flight `LDD`/`POP` whose `Mem.ReadData` has not reached `MEM/WB` |
+| `LoadUse_Match_B` | `ReadB AND ((ID/EX1.MemToReg AND ID/EX1.D = IF/ID.B) OR (EX1/EX2.MemToReg AND EX1/EX2.D = IF/ID.B) OR (EX2/MEM.MemToReg AND EX2/MEM.D = IF/ID.B))` | True when `IF/ID` reads `B` from an in-flight `LDD`/`POP` whose `Mem.ReadData` has not reached `MEM/WB` |
+| `LoadUse_Stall` | `LoadUse_Match_A OR LoadUse_Match_B` | Holds `IF/ID` until `LDD`/`POP` reaches `MEM/WB` (`MUX[b-14]` forwarding) |
+| `Stall_ID` | `W8_IMM32 OR LoadUse_Stall` | Holds `IF/ID`, gates `Jump or Call` (`Not Stall_ID` `AJkUFUV-pGmjdCgnBkmP-88`), and injects `NOP` into `ID/EX1` |
 | `Redirect_Active` | `RST OR MEM/WB.RET OR ConditionalJump OR UnConditionalJump/Call` | Any event loading a non-sequential target into `PC` (`gvyOLyOixpWHGuaWryZw-42`) |
 | `Refetch` | `(Stall_ID OR IS_SWP?) AND NOT F2_invalid` | `F2` held a valid instruction that `IF/ID` could not take, so `PC` must reload `PC_F2` |
 
@@ -41,8 +49,8 @@
 | `Not PC_F2 Enable` | `MUX[TA-5]` (`yZw-85`) | `(Stall_ID OR IS_SWP?) AND NOT F2_invalid` | Selects `PC_F2` instead of `PC+1` into Jump/PC MUX chain |
 | `PC_F2 Enable` | `PC_F2.EN` (`yZw-31`) | `NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | Holds `PC_F2` across multi-cycle stalls |
 | `F2_flush_D` | `f2 Flush FF` & `OR[A-11]` (`Zw-116`, `Zw-111`, `Zw-115`) | `Redirect_Active OR ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | Sets `F2_flush` for 1 cycle and overrides `NOT MemoryOP` on `PC_EN` |
-| `Flush_IF_ID` | `Mux[Z-82]` (`fv-318`) | `F2_invalid OR ConditionalJump OR RST` *(+ `MEM/WB.RET` `[Pending Review]`)* | Flushes `IF/ID` input to `NOP` |
-| `Flush_ID_EX1` | `MUX[mi-3]` (`2mi-21`) | `Stall_ID OR ConditionalJump OR RST` *(+ `RET`/`INT` `[Pending Review]`)* | Injects `NOP` bubble into `ID/EX1` |
-| `Flush_EX1_EX2` | `MUX[qz-3]` (`bqz-15`) | `ConditionalJump OR RST` *(+ `RET`? `[Pending EX2/MEM Review]`)* | Flushes EX1 instruction on taken EX2 branch |
-| `Flush_EX2_MEM` | `MUX[-196]` (`wZ-201`) | `RST` *(verify if only `RST` — `[Pending EX2/MEM Review]`)* | Younger instructions should never flush older instructions in MEM |
-| `Flush_MEM_WB` | `MUX[-205]` (`wZ-210`) | `RST` *(verify if only `RST` — `[Pending WB Review]`)* | Younger instructions should never flush older instructions in WB |
+| `Flush_IF_ID` | `Mux[Z-82]` (`fv-318`) | `(F2_invalid AND NOT IS_SWP?) OR ConditionalJump OR RET/RTI_in_pipe OR MEM/WB.RET OR RST` | Flushes `IF/ID` input to `NOP`; `NOT IS_SWP?` preserves `MOVS`, and `RET/RTI_in_pipe` squashes all post-`RET` instructions before `IF/ID` |
+| `Flush_ID_EX1` | `MUX[mi-3]` (`2mi-21`) | `Stall_ID OR ConditionalJump OR HLT_halted OR RST` | Injects `NOP` bubble into `ID/EX1` |
+| `Flush_EX1_EX2` | `MUX[qz-3]` (`bqz-15`) | `ConditionalJump OR RST` | Flushes EX1 instruction on taken EX2 branch |
+| `Flush_EX2_MEM` | `MUX[-196]` (`wZ-201`) | `RST` | Only `RST` flushes MEM (`RET/RTI_in_pipe` prevents post-`RET` instructions from ever entering EX1) |
+| `Flush_MEM_WB` | `MUX[-205]` (`wZ-210`) | `RST` | Only `RST` flushes WB (older instructions ahead of redirects must complete) |

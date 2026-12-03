@@ -76,15 +76,53 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 
 ---
 
-## 3. Decode Stage (`IF/ID`, `RegFile`, `CU`, `SignExtend`, `SWAP/MOVS`, `HLT FSM`, `Hazard Detection Unit`) `[In Progress]`
+## 3. Decode Stage (`IF/ID`, `RegFile`, `CU`, `SignExtend`, `SWAP/MOVS`, `HLT FSM`, `Hazard Detection Unit`) (Confirmed)
 
-- **Pending Items:** `SWAP`/`MOVS` bit-swap wiring (`MUX[-103]`), `SignExtend` placement (`DEMUX` → `ID/EX1.imm32` & target), `FUNC[2:0]` wiring + unused `MemoryOP` cleanup on `CU`, `HLT FSM` speculative gating, and `HAZERD DETECTION UNIT` Load-Use (`LDD`/`POP`) + `RET`/`RTI` + flush targets.
+### 3.1 `SWAP` → `MOV` + `MOVS` Expansion (`MUX[-103]`, Confirmed)
+- **Datapath Wiring (`Diagram-updated.drawio.xml` verified):**
+  - `IF/ID.Inst[23:18]` (`B, D`) is tapped off the `IF/ID` instruction bus (`AJkUFUV-pGmjdCgnBkmP-25` → `AJkUFUV-pGmjdCgnBkmP-27`) and merged at `AJkUFUV-pGmjdCgnBkmP-19` with the constant `MOVS` opcode/func stub (`AJkUFUV-pGmjdCgnBkmP-23` → `lMy2ZUsteP7GXWfD9EDb-106` → `MUX[-103]`).
+  - Constructed 32-bit `MOVS` word: `"00111" & "000" & IF/ID.D[20:18] & IF/ID.B[23:21] & "000000000000000" & "111"` (exchanging `B` and `D`).
+- **Execution & Hazard Rules:**
+  - Cycle 1: `SWAP` in `IF/ID` issues into `ID/EX1` as `MOV` (`FUNC = 111`, reads `B`), while `CU.SWP` (`fv-200`) switches `MUX[-103]` to load `MOVS` into `IF/ID` for cycle 2.
+  - Under `Stall_ID = 1`, `IF/ID.EN = HLT_EN AND NOT Stall_ID = 0` holds `SWAP` safely in `IF/ID` while `MUX[mi-3]` bubbles `ID/EX1`. Load-Use checks `A`/`B` normally (`SWAP` checks `B` on cycle 1; `MOVS` checks the swapped `B` on cycle 2).
+  - Under `F2_invalid = 1` (e.g., `MEM/WB.MemOP`), `Flush_IF_ID` in `HAZERD DETECTION UNIT` is qualified with `NOT IS_SWP?`:
+    `Flush_IF_ID = (F2_invalid AND NOT IS_SWP?) OR ConditionalJump OR RST`
+    so `F2_invalid` never erases `MOVS` entering `IF/ID` while `F1` fetches `M[A+1]`.
+
+### 3.2 32-bit Immediate Pass-Through (No Hardware `SignExtend`, Confirmed)
+- **Word 2 as 32-bit `imm32`:** `DEMUX[b-35]` passes the full 32-bit `Mem.ReadData[31:0]` directly to `JUNC(l0-4)` → `ID/EX1.imm32` and `UnConditional Immediate` (`MUX[l0-2]`), with **no hardware `SignExtend`** block in the datapath.
+- **Consumer coverage:** No other instruction field needs sign-extension (`RESERVED[17:6] = 0` in Word 1); `IADD`/`LDM` use 32-bit `imm32`, `SHL`/`SHR` use the low shift bits, and `LDD`/`STD`/branches use the low 12 bits for 4K memory/PC.
+- **Planned Diagram Cleanup:** Remove the unused `SignExtend` template block (`8bd40a1UAJUTp_gV1gCq-1`) at `(-1580, 820)` (along with other disconnected left-side template blocks).
+
+### 3.3 `CU` Input Wiring & `HLT FSM` (`pxEL5e6bgHbEdCMaS-wZ-290`) (Confirmed)
+- **`CU` Inputs (`Diagram-updated.drawio.xml` verified):** `FUNC[2:0]` is wired from `JUNC(v-16)` (`AJkUFUV-pGmjdCgnBkmP-31`) into `CU`. *(Note: remove unused leftover `MemoryOP` wire `Y2mi-1` during cleanup.)*
+- **`HLT FSM` Behavior (`Diagram-updated.drawio.xml` verified):**
+  - Receives `IS_HLT?`, `RST`, `ConditionalJump` (`-36`), and `RET/RTI` (`-40`), entering `HALTED` only on **`IS_HLT? AND NOT ConditionalJump AND NOT MEM/WB.RET`** so a speculative/flushed `HLT` never freezes the CPU.
+  - Immediately drops `HLT_EN = 0` (`IF/ID.EN`) and `HLT_PC_EN = 0` (`PC_EN`), outputs `HALTED` (`-42`) to `INT UNIT` (gates off `Inject HWINT`) and (`-47`) to `HAZERD DETECTION UNIT` (`Flush_ID_EX1` injects `NOP`), letting older instructions in `ID/EX1..MEM/WB` drain cleanly to WB.
+  - Clears only on `RST`.
+
+### 3.4 Load-Use Hazard (`LDD` / `POP`) (Confirmed)
+- **3-Stage Pre-WB Detection (`Diagram-updated.drawio.xml` verified):** Because `LDD`/`POP` computes its address in EX2 and reads synchronous M10K `Mem` in MEM (`Mem.ReadData` only becomes available for forwarding at `MEM/WB` via `MUX[b-14]`), `HAZERD DETECTION UNIT` checks `MemToReg` and `D[20:18]` across **all three pre-WB stages** (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) against `IF/ID.A[26:24]` and `IF/ID.B[23:21]`.
+- **`ReadsA` / `ReadsB` Qualification:** `CU` drives `Read A, Read B` (`AJkUFUV-pGmjdCgnBkmP-51`) into `HAZERD DETECTION UNIT` so unused `000` register fields never false-stall on `R0` loads:
+  - `ReadsA = (IsALU AND NOT (F2 AND F1 AND F0)) OR (IsMEM AND op4)`
+  - `ReadsB = (IsALU AND NOT op4 AND ((NOT F1 AND NOT (F2 AND F0)) OR (F1 AND F0))) OR (IsMEM AND F0) OR OutOp`
+- **`Jump or Call` Gate:** `Not Stall_ID` (`AJkUFUV-pGmjdCgnBkmP-88`) also feeds `AND[gvyOLyOixpWHGuaWryZw-48]` (`Jump or Call AND not F2 Invalid AND Not Stall_ID`).
+
+### 3.5 `RET` / `RTI` In-Flight Squash & `EX2/MEM` / `MEM/WB` Flush Cleanup (Confirmed)
+- **`RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`):** Combines `CU RET/RTI` (`-92`), `ID/EX1 RET/RTI` (`-93`), `EX1/EX2 RET/RTI` (`-94`), and `EX2/MEM RET/RTI` (`-95`) into **`RET/RTI_in_pipe`** (`-96`), wired to `HAZERD DETECTION UNIT` (`-104`) and `INT UNIT` (`-106`), while `MEM/WB.RET/RTI` (`wZ-152`) stays separate for `Redirect_Active`.
+- **Pipeline Isolation:** `Flush_IF_ID` (`Mux[Z-82]`) asserts on `RET/RTI_in_pipe OR MEM/WB.RET`, converting all sequential instructions fetched behind `RET`/`RTI` into `NOP`s before `IF/ID` and `JUNC(-370)`. `INT UNIT` also gates `Inject HWINT` with `AND NOT RET/RTI_in_pipe`.
+- **Clean `EX2/MEM` & `MEM/WB` Flushes:** Because no post-`RET` instruction can enter EX1, **`Flush_EX2_MEM` (`MUX[-196]`) = `RST`** and **`Flush_MEM_WB` (`MUX[-205]`) = `RST`**.
 
 ---
 
-## 4. Remaining Diagram Sections `[Pending Review]`
+## 4. Execute-1 Stage (`ID/EX1`, `Forwarding Unit` & MUXes, `ALU`, `ALUSrc`, `OUT Port`, `CCR REG`) `[In Progress]`
 
-- **Execute-1 Stage (`ID/EX1`, `Forwarding Unit` & MUXes, `ALU`, `ALUSrc`, `OUT Port`, `CCR REG`):** `[Pending Review]`
+- **Pending Items:** `FORWARDING UNIT` priority/gating (`EX1/EX2`, `EX2/MEM`, `MEM/WB`, `MOVS`, `MemToReg`) & `IN Port` stage placement (`MEM` vs `EX1`), `CCR REG` / `MUX[-477]` (`RTI` vs `RET`, `SETC`, `JZ`/`JN`/`JC` flag clear, `EN`), and `ALU` `FUNC[2:0]` target connection.
+
+---
+
+## 5. Remaining Diagram Sections `[Pending Review]`
+
 - **Execute-2 Stage (`EX1/EX2`, Address `ADDER`, Branch Resolution MUX):** `[Pending Review]`
 - **Memory Stage (`EX2/MEM`, `SP Unit`, `StoreData` & CCR packing, `IN Port`, `MEM/WB`):** `[Pending Review]`
 - **Write-Back Stage & Global Reset/Flush:** `[Pending Review]`
