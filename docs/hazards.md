@@ -35,7 +35,7 @@ flowchart TD
     P1 -->|No| P2{"2. EX2 ConditionalJump taken?"}
     P2 -->|Yes| R2["PC ← EX1/EX2.imm32 (overrides ID jumps), Flush F2/IF_ID/ID_EX1/EX1_EX2, clear flag and HLT"]
     P2 -->|No| P3{"3. MEM/WB.RET active?"}
-    P3 -->|Yes| R3["PC ← M(SP+1) with (31-29)=0, F2_Flush ← 1, IF/ID flushed by RET/RTI OR"]
+    P3 -->|Yes| R3["PC(11-0) ← M(SP+1)(11-0), F2_Flush ← 1, IF/ID flushed by RET/RTI OR"]
     P3 -->|No| P4{"4. Valid Decode Redirect?"}
     P4 -->|Yes| R4["PC ← DEMUX Target or M(vector), F2_Flush ← 1 (1 wrong-path word squashed)"]
     P4 -->|No| P5{"5. HLT FSM halt_active?"}

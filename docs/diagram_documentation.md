@@ -39,7 +39,7 @@ Because `Mem` is a synchronous M10K RAM ([VHDL_STYLE_GUIDE.md](../agents/VHDL_ST
 - **1-bit `f2 Flush FF` (`gvyOLyOixpWHGuaWryZw-4`) & `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`):**
   - `f2 Flush FF` sits next to `PC_F2`, presets to **`1`** on `RST` (squashing `M[0]` after reset), and captures `D = Redirect_Active OR ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)`.
   - `F2_invalid = MEM/WB.MemOP OR F2_Flush`.
-  - `F2_invalid` drives `Mux[Z-82]` (`IF/ID` flush only — never `ID/EX1` or `EX1/EX2`), gates `DEMUX[b-35]` (`Imm32 And not F2invalid = op4 AND NOT F2_invalid`), and gates ID `Jump or Call` (`AND[w-48]` with `not F2 Invalid`).
+  - **`F2_invalid` gates `Mux[Z-82]` (`IF/ID` flush only — never `ID/EX1` or `EX1/EX2`), `DEMUX[b-35]` (`Imm32 And not F2invalid = op4 AND NOT F2_invalid`), and `AND[w-48]` (`not F2 Invalid` gating CU's direct `JUMP or CALL` wire `AJkUFUV-pGmjdCgnBkmP-229`, which replaced the old separate `JMP`/`CALL` `OR` gate).**
 - **2-word instruction / interrupt colliding with `F2_invalid` (`W8_IMM32`):**
   - Because `INT`/`HWINT` share `Imm32 = op4` (see §2.3), when any `op4 = 1` instruction (`IADD`, `SHL`, `SHR`, `LDM`, `LDD`, `STD`, `JZ`, `JN`, `JC`, `JMP`, `CALL`, `INT`, `HWINT`) is in `IF/ID` while `F2_invalid = 1` (e.g., `EX2/MEM.MemoryOP` stole `Mem` when Word 2 or `M[vector]` should have been fetched), `CU` asserts **`W8_IMM32 = op4 AND F2_invalid`** to `HAZERD DETECTION UNIT` (`Stall_ID`), holding `IF/ID` (`Not Stall_ID`) and stalling `PC` for 1 cycle until Word 2 / `M[vector]` arrives in `F2`.
 - **Re-fetch on stall / `SWP` (`PC_F2`):**
@@ -95,7 +95,7 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 - **Cosmetic Diagram Note:** Unused left-side `SignExtend` template block (`8bd40a1UAJUTp_gV1gCq-1`) at `(-1580, 820)` is disconnected and tracked in §7.2 cleanup.
 
 ### 3.3 `CU` Input Wiring & `HLT FSM` (`pxEL5e6bgHbEdCMaS-wZ-290`) (Confirmed)
-- **`CU` Inputs (`Diagram-updated.drawio.xml` verified):** `FUNC[2:0]` is wired from `JUNC(v-16)` (`AJkUFUV-pGmjdCgnBkmP-31`) into `CU`. *(Note: remove unused leftover `MemoryOP` wire `Y2mi-1` during cleanup.)*
+- **`CU` Inputs (`Diagram-updated.drawio.xml` verified):** `FUNC[2:0]` is wired from `JUNC(v-16)` (`AJkUFUV-pGmjdCgnBkmP-31`) into `CU`. *(Verified cleaned up: unused leftover `MemoryOP` wire `Nj3jxXCfnzVE2U5aY2mi-1` is already removed in `Diagram-updated.drawio.xml`.)*
 - **`HLT FSM` Behavior (`Diagram-updated.drawio.xml` verified):**
   - Receives `IS_HLT?`, `RST`, `ConditionalJump` (`-36`), and `RET/RTI` (`-40`), entering `HALTED` only on **`IS_HLT? AND NOT ConditionalJump AND NOT MEM/WB.RET`** so a speculative/flushed `HLT` never freezes the CPU.
   - Immediately drops `HLT_EN = 0` (`IF/ID.EN`) and `HLT_PC_EN = 0` (`PC_EN`), outputs `HALTED` (`-42`) to `INT UNIT` (gates off `Inject HWINT`) and (`-47`) to `HAZERD DETECTION UNIT` (`Flush_ID_EX1` injects `NOP`), letting older instructions in `ID/EX1..MEM/WB` drain cleanly to WB.
@@ -179,7 +179,7 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
     - `CALL=1, INT=0` (`CALL`): `(31 downto 12 => '0') & (EX2/MEM.PC + 2)` (`wZ-382`)
     - `INT=1, HWINT=0` (`SWINT`): `EX2/MEM.CCR[2:0] & (28 downto 12 => '0') & (EX2/MEM.PC + 1)` (`wZ-73`, where `[31:29] = {C, N, Z}`)
     - `INT=1, HWINT=1` (`HWINT`): `EX2/MEM.CCR[2:0] & (28 downto 12 => '0') & EX2/MEM.PC` (`wZ-391`)
-  - **Label & Return-Mask Rule:** Fixed `pxEL5e6bgHbEdCMaS-wZ-500` from `'CCR TO PC[32:30]'` to **`'CCR TO PC[31:29]'`** (matching WB `wZ-487` `'Mem.ReadData[31:29]'`); when `RTI` restores `PC` via `MUX[wZ-100]` (`wZ-110` → `wZ-109` → `wZ-113`), mask `[31:29]` to `"000"` (`"000" & Mem.ReadData[28:0]`, or 12-bit `[11:0]`) so popped `CCR` bits never remain in `PC[31:29]`.
+  - **Label & Return-Slice Rule:** Fixed `pxEL5e6bgHbEdCMaS-wZ-500` from `'CCR TO PC[32:30]'` to **`'CCR TO PC[31:29]'`** (matching WB `wZ-487` `'Mem.ReadData[31:29]'`). Because `PC` is **12 bits (`[11:0]`)** in VHDL, Reset `M[0]`, `RET`, and `RTI` (`MUX[wZ-100]` / `MUX[wZ-274]`) slice **`Mem.ReadData[11:0]` directly** — ignoring `[31:29]` automatically with zero masking logic while `RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`. Conversely, `CALL` (`PC+2`) and `INT`/`HWINT` widen unsigned `PC` via **zero-extension** `(31 downto 12 => '0') & pc[11:0]` (never sign-extending `PC`).
 - **Memory Control MUXes (`MemWrite`, `MemRead`, `MemoryOP`):**
   - `MUX[Bp7aH2Xenu6jLRE5qLfv-122]` (`MemWrite`) and `MUX[Bp7aH2Xenu6jLRE5qLfv-126]` (`MemRead`), selected by `EX2/MEM.M.MemoryOP`, yield `MemWrite = '0'` and `MemRead = '1'` whenever `MemoryOP = 0` (instruction fetch / reset / idle), and pass `EX2/MEM.M.MemWrite` / `EX2/MEM.M.MemRead` when `MemoryOP = 1` (`MEM` stage owns M10K `Mem` for that cycle, triggering `F2_invalid`).
 
@@ -205,4 +205,20 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 - **VHDL Active-Low Mapping & Synchronous-Reset Targets:** Diagram `reset` / `RST_eff` are drawn active-high (`1`), whereas [VHDL_STYLE_GUIDE.md](../agents/VHDL_STYLE_GUIDE.md) uses active-low `rst = '0'` (`reset := not rst`). In VHDL, `PC` uses synchronous `RST_eff` load (`MUX[wZ-274]`, no async clear), while `HWINT PENDING FF` (`pxEL5e6bgHbEdCMaS-wZ-396`) and `SP` (`AJkUFUV-pGmjdCgnBkmP-181`) also reset via `RST_eff` (preserving 100% synchronous M10K `Mem` for sub-cycle, 1-cycle, and multi-cycle resets).
 - **Remaining Cosmetic-Only Diagram Cleanups (No architectural blockers):**
   - EX1 wires: snap `AJkUFUV-135` (`C_EN`), `AJkUFUV-136` (`ZN_EN`), `AJkUFUV-131` (`EX1/EX2 RTI`), and `lMy2ZUsteP7GXWfD9EDb-75` (`Func[2:0]` → `ALU`) onto their port blocks.
-  - Canvas cleanup: remove unused left-side scratch blocks at `x < -1100` (`8bd40a1UAJUTp_gV1gCq-1` `SignExtend`, old `OXAN70` `RegFile`, `6KknBRiFlhI24FHr4YFh-1/2/16/18`, `smGfdjRWBWJXyOfPrpq0-1`, `Bp7a-176` — keeping `SP unit` box `AJkUFUV-199`), unused `CU` `MemoryOP` wire (`Y2mi-1`), and inline note box `gvyOLyOixpWHGuaWryZw-42` (`RegDst` MUX `gTSNnUv6IsN6cBO1ZOOd-16` and duplicate `AJkUFUV-153` are already removed).
+  - Canvas cleanup: remove unused left-side scratch blocks at `x < -1100` (`8bd40a1UAJUTp_gV1gCq-1` `SignExtend`, old `OXAN70` `RegFile`, `6KknBRiFlhI24FHr4YFh-1/2/16/18`, `smGfdjRWBWJXyOfPrpq0-1`, `Bp7a-176` — keeping `SP unit` box `AJkUFUV-199`) and inline note box `gvyOLyOixpWHGuaWryZw-42` (`RegDst` MUX `gTSNnUv6IsN6cBO1ZOOd-16`, duplicate `AJkUFUV-153`, and unused `CU` `MemoryOP` wire `Nj3jxXCfnzVE2U5aY2mi-1` are already removed).
+
+---
+
+## 8. Implementation & Area Optimization Notes (VHDL `src/` vs. Conceptual Schematic)
+
+> [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) stays unchanged as the logical/conceptual schematic. To maximize Cyclone V ALM/FF efficiency (`5CSEMA5F31C6`), VHDL `src/` implements the following hardware optimizations:
+
+1. **12-Bit (`[11:0]`) Address/PC/SP Trims & Zero-Extension (`-200` FFs):**
+   - `PC`, `PC_F2`, `SP` (`4095`), `EX2/MEM.CalculatedAddress`, and all Fetch / EX2 / MEM address adders and MUXes are **`12` bits (`11 downto 0`)**, matching `4096 × 32`-bit M10K `Mem`.
+   - `EX1/EX2.ReadData1(Forwarded)` and `EX1/EX2.Immediate-Offset` are also trimmed **`32 → 12` bits** (while `ID/EX1.imm32` remains **32 bits** for EX1 ALU ops such as `IADD`, `LDM`, `SHL`, and `SHR`, then `[11:0]` is sliced into `EX1/EX2` for the 12-bit EX2 `ADDER` and `CondJump` target).
+   - Inter-stage FFs drop `619 → 459` bits, and total sequential state FFs drop **`690 → 490` bits** (`-200` FFs, excl. `RegFile` & `Mem`; optionally **`444` / `475` bits** if `IF/ID` omits `RESERVED[17:6]` `-12b` and `MEM` derives `MemoryOP = MemRead OR MemWrite` `-3b`).
+   - **Unsigned Zero-Extend / Direct Slice:** Widen `PC` (`CALL` `PC+2`) with `(31 downto 12 => '0') & pc[11:0]` (never sign-extend unsigned `PC`); on `INT`/`HWINT`, pack `CCR[2:0] & (28 downto 12 => '0') & pc_saved[11:0]`; on Reset `M[0]`, `RET`, and `RTI`, slice `Mem.ReadData[11:0]` directly while `RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`.
+2. **Shared EX1 `ALU` Adder/Subtractor & Shifter:** One shared 33-bit adder/subtractor (`A + B_eff + cin`) handles `ADD`/`IADD` (`B, 0`), `SUB`/`CMP` (`~B, 1`), and `INC` (`0, 1`), paired with one shared reversible barrel shifter for `SHL`/`SHR`.
+3. **Collapsed EX1 Port B MUX:** `MUX[wZ-36]` (`ALUSrc`) and `MUX[AJkUFUV-pGmjdCgnBkmP-109]` (`InOp`) collapse into a single 3-way priority MUX (`IN.PORT` > `imm32` > `FwdB`).
+4. **Shared 12-Bit `SP` & `StoreData` Arithmetic:** One shared 12-bit add/sub computes `SP + (+1 / -1)` inside the `SP unit`, and MEM `+1` (`wZ-70`) / `+2` (`wZ-381`) merge into one shared 12-bit `PC + {2|1|0}` adder feeding a compact 2-to-1 `MUX[wZ-61]` driven by `CALL OR INT`.
+5. **Control-Only Pipeline Flushes:** `MUX[mi-3]`, `MUX[qz-3]`, `MUX[-196]`, and `MUX[-205]` zero only control bits (`17` / `10` / `10` / `5` bits) and never flush 32-bit data fields.
