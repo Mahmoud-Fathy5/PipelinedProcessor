@@ -48,44 +48,44 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 ```mermaid
 flowchart LR
     HW["External HW INT"] --> FF["HWINT PENDING FF"]
-    FF -->|"Pending Flag"| INTU["INT UNIT (pxEL5e6bgHbEdCMaS-wZ-316)"]
-    OR4["HWINT OR (IF/ID..EX2/MEM)"] -->|"HWINT EXIST"| INTU
+    FF -->|Pending Flag| INTU["INT UNIT (pxEL5e6bgHbEdCMaS-wZ-316)"]
+    OR4["HWINT OR (IF-ID to EX2-MEM)"] -->|HWINT EXIST| INTU
     MEMHW["EX2/MEM.HWINT"] --> INTU
-    F2I["F2_Inst[5:3] (JUNC -370)"] --> INTU
-    IDI["IF/ID.Inst[5:3]"] --> INTU
+    F2I["F2_Inst(5-3) from JUNC -370"] --> INTU
+    IDI["IF/ID.Inst(5-3)"] --> INTU
     F2INV["F2 Invalid"] --> INTU
     IMM["Imm32 And not F2invalid"] --> INTU
-    HLT["HLT FSM: HALTED"] --> INTU
-    RET["RET/RTI OR: RET/RTI_in_pipe"] --> INTU
+    HLT["HLT FSM HALTED"] --> INTU
+    RET["RET/RTI OR (RET_RTI_in_pipe)"] --> INTU
 
-    INTU -->|"Inject HWINT"| M399["MUX[-399]: 0xE000001F vs DEMUX"]
-    INTU -->|"REST = EX2/MEM.HWINT"| FF
-    INTU -->|"ISINT? , INT INDEX"| M359["MUX[-359]: Vector vs PC (F1)"]
-    INTU -->|"IS_HWINT?"| IFID["IF/ID.HWINT"]
+    INTU -->|Inject HWINT| M399["MUX -399 (0xE000001F vs DEMUX)"]
+    INTU -->|REST on EX2_MEM HWINT| FF
+    INTU -->|ISINT and INT_INDEX| M359["MUX -359 (Vector vs PC in F1)"]
+    INTU -->|IS_HWINT| IFID["IF/ID.HWINT"]
 ```
 
 ### Normal `INT` / `HWINT` Flow vs. `MemoryOP` Collision Retry
 
 ```mermaid
 sequenceDiagram
-    participant F1 as "F1 (Mem.Address)"
-    participant F2 as "F2 (Mem.ReadData)"
-    participant INTU as "INT UNIT"
-    participant ID as "Decode (IF/ID + CU)"
+    participant F1 as F1 Mem Address
+    participant F2 as F2 Mem ReadData
+    participant INTU as INT UNIT
+    participant ID as Decode IF_ID and CU
 
-    Note over F2,INTU: "Case 1: Normal Cycle (EX2/MEM.MemoryOP = 0)"
-    F2->>INTU: "F2_Inst[3]=1 (INT 0/1 or injected HWINT)"
-    INTU->>F1: "ISINT?=1, INT INDEX=1/2/3"
-    Note over F1,ID: "Rising Clock Edge -> INT enters IF/ID, Mem reads M[vector]"
-    F2->>ID: "Mem.ReadData = M[vector] (F2_invalid=0)"
-    ID->>F1: "DEMUX + Jump or Call -> PC <= M[vector], F2_flush <= 1"
+    Note over F2,INTU: Case 1 - Normal Cycle (EX2_MEM MemoryOP is 0)
+    F2->>INTU: F2_Inst bit 3 is 1 (INT 0, INT 1, or injected HWINT)
+    INTU->>F1: ISINT is 1, INT INDEX is 1 or 2 or 3
+    Note over F1,ID: Rising Clock Edge - INT enters IF_ID, Mem reads vector
+    F2->>ID: Mem.ReadData holds M(vector), F2_invalid is 0
+    ID->>F1: DEMUX and Jump or Call set PC ← M(vector), F2_flush ← 1
 
-    Note over F2,INTU: "Case 2: Collision (EX2/MEM.MemoryOP = 1 steals Mem)"
-    F2->>INTU: "F2_Inst[3]=1, ISINT?=1 (overridden by MemoryOP)"
-    Note over F1,ID: "Rising Clock Edge -> INT enters IF/ID, F2 holds data (F2_invalid=1)"
-    ID->>INTU: "W8_IMM32 stalls IF/ID; IF/ID.Inst[5:3] holds INT"
-    INTU->>F1: "Retry: ISINT?=1 (IF/ID.Inst[3] & F2_invalid), INT INDEX=1/2/3"
-    Note over F1,ID: "Next Cycle -> M[vector] arrives in F2, Jump or Call fires"
+    Note over F2,INTU: Case 2 - Collision (EX2_MEM MemoryOP is 1 steals Mem)
+    F2->>INTU: F2_Inst bit 3 is 1, ISINT is 1 (overridden by MemoryOP)
+    Note over F1,ID: Rising Clock Edge - INT enters IF_ID, F2 holds data (F2_invalid is 1)
+    ID->>INTU: W8_IMM32 stalls IF_ID, IF_ID.Inst(5-3) keeps INT
+    INTU->>F1: Retry ISINT = 1 (IF_ID.Inst bit 3 and F2_invalid), INT INDEX = 1/2/3
+    Note over F1,ID: Next Cycle - M(vector) arrives in F2, Jump or Call fires
 ```
 
 ---

@@ -38,26 +38,26 @@ The `HLT` instruction (`opcode = 00000`, `FUNC = 001`) freezes the processor fro
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RUNNING : "RST (active)"
-    RUNNING --> RUNNING : "NOT halt_trigger"
-    RUNNING --> HALTED : "IS_HLT? AND NOT ConditionalJump AND NOT MEM/WB.RET"
-    HALTED --> HALTED : "NOT RST (ignores HWINT)"
-    HALTED --> RUNNING : "RST (active)"
+    [*] --> RUNNING : RST active
+    RUNNING --> RUNNING : NOT halt_trigger
+    RUNNING --> HALTED : IS_HLT and NOT ConditionalJump and NOT MEM_WB_RET
+    HALTED --> HALTED : NOT RST
+    HALTED --> RUNNING : RST active
 ```
 
 ### Datapath & Control Connections
 
 ```mermaid
 flowchart LR
-    CU["CU: IS_HLT?"] --> HLT["HLT FSM (pxEL5e6bgHbEdCMaS-wZ-290)"]
-    CJ["EX2: ConditionalJump"] --> HLT
-    RET["MEM/WB: RET/RTI"] --> HLT
-    RST["RST"] --> HLT
+    CU["CU (IS_HLT)"] --> HLT["HLT FSM (pxEL5e6bgHbEdCMaS-wZ-290)"]
+    CJ["EX2 ConditionalJump"] --> HLT
+    RET["MEM/WB RET/RTI"] --> HLT
+    RST["RST_eff"] --> HLT
 
-    HLT -->|"EN (HLT_EN)"| AND_IFID["AND[-143] -> IF/ID.EN"]
-    HLT -->|"HLT PC EN"| AND_PC["AND[w-91] -> PC EN"]
-    HLT -->|"HALTED"| INTU["INT UNIT (blocks Inject HWINT)"]
-    HLT -->|"HALTED"| HDU["HAZERD DETECTION UNIT (Flush_ID_EX1 -> NOP)"]
+    HLT -->|EN HLT_EN| AND_IFID["AND -143 to IF/ID.EN"]
+    HLT -->|HLT PC EN| AND_PC["AND w-91 to PC EN"]
+    HLT -->|HALTED| INTU["INT UNIT (blocks Inject HWINT)"]
+    HLT -->|HALTED| HDU["HAZERD DETECTION UNIT (Flush_ID_EX1 to NOP)"]
 ```
 
 ---

@@ -27,7 +27,7 @@ The schematic follows the re-encoded ISA in [instructions.md](instructions.md):
 
 ## 2. Fetch Stage — F1/F2 Timing, Stall Recovery, Flush & `INT UNIT` (Confirmed)
 
-> Detailed module docs: [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · [forwarding_unit.md](forwarding_unit.md) · [int_unit.md](int_unit.md) · [hlt_fsm.md](hlt_fsm.md) · [pipeline_registers.md](pipeline_registers.md)
+> Detailed module docs: [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · [forwarding_unit.md](forwarding_unit.md) · [int_unit.md](int_unit.md) · [hlt_fsm.md](hlt_fsm.md) · [pipeline_registers.md](pipeline_registers.md) · [instruction_flows.md](instruction_flows.md) · [hazards.md](hazards.md)
 
 ### 2.1 Two-Stage Fetch (`F1` before `Mem`, `F2` after synchronous `Mem`)
 Because `Mem` is a synchronous M10K RAM ([VHDL_STYLE_GUIDE.md](../agents/VHDL_STYLE_GUIDE.md#L165-L173)), data appears one cycle after `Mem.Address` is driven:
