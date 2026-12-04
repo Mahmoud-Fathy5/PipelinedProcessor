@@ -2,7 +2,7 @@
 
 > **Diagram Block:** `HAZERD DETECTION UNIT` (`lMy2ZUsteP7GXWfD9EDb-100`)  
 > **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) + [diagram_documentation.md](diagram_documentation.md)  
-> **Status:** Fetch/F1/F2 stall, re-fetch, and redirect priorities **confirmed**; Load-Use, `RET`/`RTI`, `HLT`, and `INT` flush conditions marked `[Pending Review]`.
+> **Status:** **Confirmed** across all stages (all `RST` terms denote **`RST_eff`** from `RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222`).
 
 ---
 
@@ -15,7 +15,7 @@
 | `IS_SWP?` | `CU` (`Zw-138`) | **Confirmed** | `SWAP` in `IF/ID` needing 1-cycle `PC_F2` re-fetch while `MOVS` enters `IF/ID` |
 | `ConditionalJump` | EX2 `JUNC(v-43)` (`Zw-133`) | **Confirmed** | Taken conditional branch (`JZ`/`JN`/`JC`) resolved in EX2 |
 | `JUMP/CALL` (`OR[v-35]`) | `OR[v-35]` (`Zw-128`, `Zw-131`) | **Confirmed** | `ConditionalJump OR UnConditionalJump/Call` (used inside `Redirect_Active`) |
-| `RST` | `JUNC(-121)` (`Zw-124`) | **Confirmed** | Master reset |
+| `RST` (`RST_eff`) | `JUNC(-121)` ← `RST_FSM` (`Zw-124`) | **Confirmed** | Effective master reset `RST_eff` (`Wait_M0`/`Load_PC` = `1`, `RUN` = `0`) |
 | `HLT_halted` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-47`) | **Confirmed (Wired)** | Asserted when `HLT` enters Decode un-flushed (`IS_HLT? & ~ConditionalJump & ~MEM/WB.RET`); forces `NOP` into `ID/EX1` while older instructions drain |
 | `MEM/WB.RET` | `MEM/WB` (`wZ-152`) | **Confirmed** | `RET`/`RTI` in WB (`Redirect_Active` loads `PC` from `Mem.ReadData` and flushes `F2`) |
 | `RET/RTI_in_pipe` | `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-104`) | **Confirmed (Wired)** | `CU.RET_RTI OR ID/EX1.RET_RTI OR EX1/EX2.RET_RTI OR EX2/MEM.RET_RTI`; squashes post-`RET`/`RTI` fetches at `Mux[Z-82]` |

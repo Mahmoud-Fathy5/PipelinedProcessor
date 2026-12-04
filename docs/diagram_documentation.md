@@ -1,7 +1,7 @@
 # Diagram & Architecture Documentation (Living Spec)
 
-> **Source of truth:** [instructions.md](instructions.md) + design decisions confirmed during architecture review of [Diagram.drawio.xml](design/Diagram.drawio.xml).  
-> Sections marked `[Pending Review]` will be filled in as remaining diagram blocks are walked through.
+> **Source of truth:** [instructions.md](instructions.md) + architecture review of [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) (superseding [Diagram.drawio.xml](design/Diagram.drawio.xml)).  
+> **Status:** **Confirmed** across all 7 sections (ISA, Fetch, Decode, EX1, EX2, MEM, WB & `RST_FSM` Global Reset).
 
 ---
 
@@ -15,7 +15,7 @@ The schematic follows the re-encoded ISA in [instructions.md](instructions.md):
   - `A[26:24]` → `RegFile.ReadReg1` (ALU operand A / `LDD`/`STD` base)
   - `B[23:21]` → `RegFile.ReadReg2` (ALU operand B / `STD`/`PUSH` data / `OUT` source)
   - `D[20:18]` → `WriteAddress` carried directly down `ID/EX1 → EX1/EX2 → EX2/MEM → MEM/WB`
-  - **Planned Diagram Edit:** Remove `RegDst` MUX (`gTSNnUv6IsN6cBO1ZOOd-16`), update IF/ID field slices to `A[26:24]`, `B[23:21]`, `D[20:18]`, and rewire EX1 `OUT Port` to `ReadData2(Forwarded)` (Port B).
+  - **Applied Diagram State (`Diagram-updated.drawio.xml` verified):** `RegDst` MUX (`gTSNnUv6IsN6cBO1ZOOd-16`) removed; IF/ID field slices use `A[26:24]` (`AJkUFUV-pGmjdCgnBkmP-3/-4`) and `B[23:21]` (`AJkUFUV-pGmjdCgnBkmP-9/-10`), and EX1 `OUT Port` (`pxEL5e6bgHbEdCMaS-wZ-169`) is fed via `nI4cduTPO7Efhi1oWmhq-6` (Port B).
 - **Direct `FUNC` Control (No `ALUOP[1:0]` / `ALU Control` / `JMPType`):**
   - `FUNC[2:0]` drives the EX1 ALU directly.
   - `FUNC[2:1]` drives the EX2 branch condition MUX directly (`JMPType` removed).
@@ -92,7 +92,7 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 ### 3.2 32-bit Immediate Pass-Through (No Hardware `SignExtend`, Confirmed)
 - **Word 2 as 32-bit `imm32`:** `DEMUX[b-35]` passes the full 32-bit `Mem.ReadData[31:0]` directly to `JUNC(l0-4)` → `ID/EX1.imm32` and `UnConditional Immediate` (`MUX[l0-2]`), with **no hardware `SignExtend`** block in the datapath.
 - **Consumer coverage:** No other instruction field needs sign-extension (`RESERVED[17:6] = 0` in Word 1); `IADD`/`LDM` use 32-bit `imm32`, `SHL`/`SHR` use the low shift bits, and `LDD`/`STD`/branches use the low 12 bits for 4K memory/PC.
-- **Planned Diagram Cleanup:** Remove the unused `SignExtend` template block (`8bd40a1UAJUTp_gV1gCq-1`) at `(-1580, 820)` (along with other disconnected left-side template blocks).
+- **Cosmetic Diagram Note:** Unused left-side `SignExtend` template block (`8bd40a1UAJUTp_gV1gCq-1`) at `(-1580, 820)` is disconnected and tracked in §7.2 cleanup.
 
 ### 3.3 `CU` Input Wiring & `HLT FSM` (`pxEL5e6bgHbEdCMaS-wZ-290`) (Confirmed)
 - **`CU` Inputs (`Diagram-updated.drawio.xml` verified):** `FUNC[2:0]` is wired from `JUNC(v-16)` (`AJkUFUV-pGmjdCgnBkmP-31`) into `CU`. *(Note: remove unused leftover `MemoryOP` wire `Y2mi-1` during cleanup.)*
@@ -143,10 +143,7 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
   - `N_EN       = (FlagWrite AND NOT ConditionalJump) OR MEM/WB.RTI OR Clear_N`
   - `C_EN       = (CarryWrite AND NOT ConditionalJump) OR MEM/WB.RTI OR Clear_C`
   - `CCR_next[i] = '0'` when `Clear[i] = 1` else `MUX[-477][i]` (`RST = 1` clears `CCR[2:0] <= "000"`).
-- **Remaining Minor Diagram Cleanups (EX1/EX2 boundary):**
-  - Remove duplicate `'Carry (ALU Or SETC)'` wire (`AJkUFUV-pGmjdCgnBkmP-153`).
-  - Connect `FlagWrite`, `CarryWrite`, and `SETC` out of `ID/EX1.EX1` (`lMy2ZUsteP7GXWfD9EDb-49`) instead of leaving `AJkUFUV-135`/`-136` open; snap `EDb-75` (`Func[2:0]`) onto `ALU`.
-  - Connect `AJkUFUV-131` (`EX1/EX2 RTI`) into `EX2/MEM.WB` and fix `AJkUFUV-117` label typo `'EX/1EX2 MemToReg'`.
+- **Cosmetic EX1/EX2 Wire Snaps (See §7.2):** Snap `FlagWrite`, `CarryWrite`, and `SETC` (`AJkUFUV-135`/`-136`) onto `ID/EX1.EX1` (`lMy2ZUsteP7GXWfD9EDb-49`), `lMy2ZUsteP7GXWfD9EDb-75` (`Func[2:0]`) onto `ALU`, and `AJkUFUV-131` (`EX1/EX2 RTI`) onto `EX2/MEM.WB` (duplicate `AJkUFUV-153` and `AJkUFUV-117` label typo are already cleaned up in `Diagram-updated.drawio.xml`).
 
 ---
 
@@ -163,12 +160,49 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 
 ---
 
-## 6. Memory Stage (`EX2/MEM`, `SP Unit`, `StoreData` & CCR Packing, `MEM/WB`) `[In Progress]`
+## 6. Memory Stage (`EX2/MEM`, `SP Unit`, `StoreData` & CCR Packing, `MEM/WB`) (Confirmed)
 
-- **Pending Items:** `SP` pre-increment (`SP + 1`) address on `POP`/`RET`/`RTI` & `SP` reset (`4095`) + removing stale `CU → MUX[nq-5]` wire (`EDb-98`), `StoreData` `MUX[Z-61]` + `PC`/`PC+1`/`PC+2` + `CCR[31:29]` packing (`r` / `PC Store` control from `EX2/MEM.M`).
+- **`SP Unit` Pre-Increment / Post-Decrement & Reset (`Diagram-updated.drawio.xml` verified):**
+  - Expanded subcircuit `AJkUFUV-pGmjdCgnBkmP-199` (top-level `SP` block `_z2ynw5i84YSIfWhdnnq-6`):
+    - **`SP` Register (`HYb6P3PD-77peemX1FW9-4`):** 12-bit (`[11:0]`, matching `4096 × 32`-bit memory); `RST` (`AJkUFUV-pGmjdCgnBkmP-181`) initializes `SP <= 4095` (`0xFFF`). On rising clock edge, loads `MUX[HYb6P3PD-77peemX1FW9-14]` selected by `{EX2/MEM.M.StackOp, EX2/MEM.FUNC[0]}` (`lOKtd7Yju2Oe_R-b4Yym-1`, `HYb6P3PD-77peemX1FW9-15`):
+      - `StackOp = 0`: hold `SP` (`HYb6P3PD-77peemX1FW9-11`)
+      - `StackOp = 1, FUNC[0] = 0` (`POP`, `RET`, `RTI`): `SP <= SP + 1` (`HYb6P3PD-77peemX1FW9-5`)
+      - `StackOp = 1, FUNC[0] = 1` (`PUSH`, `CALL`, `INT`, `HWINT`): `SP <= SP - 1` (`HYb6P3PD-77peemX1FW9-7`)
+    - **Dual Address Output `MUX[AJkUFUV-pGmjdCgnBkmP-176]`:** Controlled by `EX2/MEM.FUNC[0]` (`AJkUFUV-pGmjdCgnBkmP-180` via `lOKtd7Yju2Oe_R-b4Yym-4`) to separate the memory address from the stored next `SP`:
+      - `FUNC[0] = 0` (`POP`, `RET`, `RTI` pre-increment): outputs `SP + 1` (`AJkUFUV-pGmjdCgnBkmP-192`)
+      - `FUNC[0] = 1` (`PUSH`, `CALL`, `INT`, `HWINT` post-decrement): outputs `SP` (`AJkUFUV-pGmjdCgnBkmP-187`)
+    - **Memory Address `MUX[_z2ynw5i84YSIfWhdnnq-5]`:** Controlled solely by `EX2/MEM.M.StackOp` (`Bp7aH2Xenu6jLRE5qLfv-197`; stale `CU → MUX[nq-5]` wire `lMy2ZUsteP7GXWfD9EDb-98` removed), selecting `SP_addr` (`lMy2ZUsteP7GXWfD9EDb-1` when `StackOp = 1`) over `EX2/MEM.CalculatedAddress` (`LDD`/`STD` when `StackOp = 0`).
+- **`StoreData` `MUX[pxEL5e6bgHbEdCMaS-wZ-61]`, `M`-Driven Select, & CCR Packing (`Diagram-updated.drawio.xml` verified):**
+  - Removed obsolete `'r'` splitter (`pxEL5e6bgHbEdCMaS-wZ-118`) from `EX2/MEM.WB`; `EX2/MEM.WB` (`AJkUFUV-pGmjdCgnBkmP-77` → `wZ-119`) now feeds `Bp7aH2Xenu6jLRE5qLfv-115` → `MUX[wZ-205]` → `MEM/WB.WB` directly.
+  - Carried `CALL` (`IsCTL AND op4 AND F0 AND NOT INT`) and `INT` (`Inst[3]`) inside control group `M` (`CU → ID/EX1.M → EX1/EX2.M → EX2/MEM.M`), tapped via `JUNC(AJkUFUV-pGmjdCgnBkmP-204)` (`pxEL5e6bgHbEdCMaS-wZ-164` → `AJkUFUV-200` `'M'`, and `wZ-138` → `wZ-142` for `MEM/WB`) alongside `EX2/MEM.HWINT` (`wZ-122` labeled `'Call, INT, HWINT'`) to drive `StoreData` `MUX[pxEL5e6bgHbEdCMaS-wZ-61]` → `Mem.WriteData` (`wZ-74`):
+    - `CALL=0, INT=0` (`STD`, `PUSH`): `EX2/MEM.ReadData2(Forwarded)` (`wZ-68`)
+    - `CALL=1, INT=0` (`CALL`): `(31 downto 12 => '0') & (EX2/MEM.PC + 2)` (`wZ-382`)
+    - `INT=1, HWINT=0` (`SWINT`): `EX2/MEM.CCR[2:0] & (28 downto 12 => '0') & (EX2/MEM.PC + 1)` (`wZ-73`, where `[31:29] = {C, N, Z}`)
+    - `INT=1, HWINT=1` (`HWINT`): `EX2/MEM.CCR[2:0] & (28 downto 12 => '0') & EX2/MEM.PC` (`wZ-391`)
+  - **Label & Return-Mask Rule:** Fixed `pxEL5e6bgHbEdCMaS-wZ-500` from `'CCR TO PC[32:30]'` to **`'CCR TO PC[31:29]'`** (matching WB `wZ-487` `'Mem.ReadData[31:29]'`); when `RTI` restores `PC` via `MUX[wZ-100]` (`wZ-110` → `wZ-109` → `wZ-113`), mask `[31:29]` to `"000"` (`"000" & Mem.ReadData[28:0]`, or 12-bit `[11:0]`) so popped `CCR` bits never remain in `PC[31:29]`.
+- **Memory Control MUXes (`MemWrite`, `MemRead`, `MemoryOP`):**
+  - `MUX[Bp7aH2Xenu6jLRE5qLfv-122]` (`MemWrite`) and `MUX[Bp7aH2Xenu6jLRE5qLfv-126]` (`MemRead`), selected by `EX2/MEM.M.MemoryOP`, yield `MemWrite = '0'` and `MemRead = '1'` whenever `MemoryOP = 0` (instruction fetch / reset / idle), and pass `EX2/MEM.M.MemWrite` / `EX2/MEM.M.MemRead` when `MemoryOP = 1` (`MEM` stage owns M10K `Mem` for that cycle, triggering `F2_invalid`).
 
 ---
 
-## 7. Remaining Diagram Sections `[Pending Review]`
+## 7. Write-Back Stage & Global Reset / Final Cleanup
 
-- **Write-Back Stage & Global Reset/Flush:** `[Pending Review]`
+### 7.1 Write-Back Stage (`MEM/WB`, `MUX[b-14]`, `RegFile` Half-Cycle Write) (Confirmed)
+
+- **Register Write-Back MUX (`MUX[lMy2ZUsteP7GXWfD9EDb-14]`):** Selected by `MEM/WB.WB.MemToReg` (`lMy2ZUsteP7GXWfD9EDb-18`), chooses `Mem.ReadData` (`lMy2ZUsteP7GXWfD9EDb-9`) on `POP`/`LDD` (`MemToReg = 1`) or `MEM/WB.CalculatedValue` (`lMy2ZUsteP7GXWfD9EDb-16`) on ALU/`IN` (`MemToReg = 0`). Its output feeds `JUNC(Bp7a-272)` → `RegFile.WriteData` (`gTSNnUv6IsN6cBO1ZOOd-10`) and `EX1` Forwarding MUXes (`Bp7a-278` → `Bp7a-277` → `Bp7a-276`/`-279`).
+- **Synchronous `Mem.ReadData` Lockstep & `MEM/WB.Enable = 1` (Phase-1 Architectural Justification):** M10K `Mem` (`y7s1uTAKwU-upL5AMMcX-8`) updates `ReadData` unconditionally on `rising_edge(clk)` with no stall/flush control. Keeping `MEM/WB.Enable = '1'` permanently aligns `Mem.ReadData` in lockstep with `MEM/WB.WB`, `MEM/WB.WriteAddress`, and `MEM/WB.RET/RTI`, saving a redundant 32-bit data register (~32 FFs) and keeping Load-Use stalls at 3 cycles. By contrast, `Fetch` intentionally keeps 2 stages (`F1 + F2 → IF/ID`) because `IF/ID` must freeze (`Stall_ID`, `W8_IMM32`, `HLT`) and isolate `Decode` from `EX2/MEM.MemoryOP` structural overwrites that M10K `dataout` cannot hold.
+- **`RegFile` (`vz9jb92U3HGyZV1t29Dn-2`) Half-Cycle Write Timing (`falling_edge(clk)`):** `RegFile` writes `WriteData` to `WriteReg` (`MEM/WB.WriteAddress`, `lMy2ZUsteP7GXWfD9EDb-30`) enabled by `MEM/WB.WB.RegWrite` (`Bp7a-304`) on **`falling_edge(clk)`** ("write in 1st half of WB cycle, read combinationally in 2nd half"), so an instruction `I4` reading `Rd` in Decode 4 instructions after producer `I0` latches the updated value cleanly on the next `rising_edge(clk)` into `ID/EX1` (matching lecture timing with zero extra bypass MUXes).
+- **Verified Label Fixes (`Diagram-updated.drawio.xml`):** `'MEM/WN.RegWrite'` fixed to `'MEM/WB.RegWrite'` (`Bp7aH2Xenu6jLRE5qLfv-307`), and `'ReadDate'` fixed to `'ReadData'` (`pxEL5e6bgHbEdCMaS-wZ-278`).
+
+### 7.2 Global Reset (`RST_FSM` / `RST_eff`) & Remaining Diagram Cleanups (Confirmed)
+
+- **`RST_FSM` (`AJkUFUV-pGmjdCgnBkmP-222`, state diagram `AJkUFUV-pGmjdCgnBkmP-228`):**
+  - **Motivation (Synchronous M10K `Mem`):** Cyclone V M10K `Mem` (`y7s1uTAKwU-upL5AMMcX-8`) performs synchronous reads (`dataout <= ram(address)` on `rising_edge(clk)` per [VHDL_STYLE_GUIDE.md](../agents/VHDL_STYLE_GUIDE.md#L160-L180); async reads break M10K inference). Loading `PC <= M[0]` therefore requires two rising clock edges (`Mem` latches `M[0]` on edge 1, `PC` latches `Mem.ReadData` on edge 2), so driving the reset trunk directly from external `reset` would fail on a 1-cycle or sub-cycle reset pulse.
+  - **FSM Interface (`Diagram-updated.drawio.xml` verified):** Receives external `reset` (`V8omVVzn1fEnV98Cint0-3` via `AJkUFUV-pGmjdCgnBkmP-223`) and outputs **`RST_eff`** (`AJkUFUV-pGmjdCgnBkmP-224` / `-226`) onto reset trunk `JUNC(pxEL5e6bgHbEdCMaS-wZ-215)`. Costs 2 FFs (3-state Moore FSM) while leaving all downstream reset/flush wires unchanged:
+    - **`Wait_M0` (`AJkUFUV-pGmjdCgnBkmP-207`, `RST_eff = 1`):** Entered asynchronously on `reset = 1` (`RST=1 (async)` via `-210`/`-211` or `-216`/`-227`, holds `-212`/`-213` while `reset = 1`). Holds `Mem.Address = 0` (`MUX[wZ-259]`), `MemWrite = 0` (`EX2/MEM.M = 0`), `SP <= 4095` (`AJkUFUV-181`), `CCR <= "000"`, `HLT FSM = RUN`, `f2 Flush FF <= 1`, and pipeline flushes. First `rising_edge(clk)` with `reset = 0` (`-214`/`-215`) latches `M[0]` into `Mem.ReadData` and transitions to `Load_PC`.
+    - **`Load_PC` (`AJkUFUV-pGmjdCgnBkmP-205`, `RST_eff = 1`):** Keeps `Mem.Address = 0`, keeps `f2 Flush FF = 1` and pipeline flushes (blocking `M[0]` from entering `IF/ID`), and keeps `MUX[wZ-274]` selecting `Mem.ReadData (= M[0])` into synchronous-load `PC` (`3by8KGTbHKEjSflQuKPw-1`, `PC_EN = 1`, no async clear). Next `rising_edge(clk)` with `reset = 0` (`-218`/`-219`) latches `PC <= M[0]` and transitions to `RUN`.
+    - **`RUN` (`AJkUFUV-pGmjdCgnBkmP-206`, `RST_eff = 0`):** Normal execution (`-208`/`-209`); `PC = M[0]` fetches `M[M[0]]`, while `F2_Flush = 1` discards the `Load_PC`-cycle dummy read so execution begins cleanly at `M[M[0]]`.
+- **VHDL Active-Low Mapping & Synchronous-Reset Targets:** Diagram `reset` / `RST_eff` are drawn active-high (`1`), whereas [VHDL_STYLE_GUIDE.md](../agents/VHDL_STYLE_GUIDE.md) uses active-low `rst = '0'` (`reset := not rst`). In VHDL, `PC` uses synchronous `RST_eff` load (`MUX[wZ-274]`, no async clear), while `HWINT PENDING FF` (`pxEL5e6bgHbEdCMaS-wZ-396`) and `SP` (`AJkUFUV-pGmjdCgnBkmP-181`) also reset via `RST_eff` (preserving 100% synchronous M10K `Mem` for sub-cycle, 1-cycle, and multi-cycle resets).
+- **Remaining Cosmetic-Only Diagram Cleanups (No architectural blockers):**
+  - EX1 wires: snap `AJkUFUV-135` (`C_EN`), `AJkUFUV-136` (`ZN_EN`), `AJkUFUV-131` (`EX1/EX2 RTI`), and `lMy2ZUsteP7GXWfD9EDb-75` (`Func[2:0]` → `ALU`) onto their port blocks.
+  - Canvas cleanup: remove unused left-side scratch blocks at `x < -1100` (`8bd40a1UAJUTp_gV1gCq-1` `SignExtend`, old `OXAN70` `RegFile`, `6KknBRiFlhI24FHr4YFh-1/2/16/18`, `smGfdjRWBWJXyOfPrpq0-1`, `Bp7a-176` — keeping `SP unit` box `AJkUFUV-199`), unused `CU` `MemoryOP` wire (`Y2mi-1`), and inline note box `gvyOLyOixpWHGuaWryZw-42` (`RegDst` MUX `gTSNnUv6IsN6cBO1ZOOd-16` and duplicate `AJkUFUV-153` are already removed).

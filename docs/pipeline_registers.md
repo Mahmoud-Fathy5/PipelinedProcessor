@@ -1,20 +1,22 @@
 # Pipeline Registers Documentation (Living Spec)
 
 > **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) · [diagram_documentation.md](diagram_documentation.md) · [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md)  
-> **Status:** `PC_F2`/`f2 Flush FF`, `IF/ID`, and `ID/EX1` (Fetch/Decode fields) **confirmed**; EX1/EX2/MEM-specific control bits marked `[Pending Review]` until their respective stage reviews finish.
+> **Status:** **Confirmed** across all stages (`RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222` drives **`RST_eff`** onto all reset/flush controls; in VHDL, external `rst = '0'` maps to active-high `reset = '1'`).
 
 ---
 
 ## Summary Table
 
-| Register | Between | Enable | Async/Sync Reset (`RST`) | Sync Flush / Bubble |
+| Register | Between | Enable | Async/Sync Reset (`RST_eff`) | Sync Flush / Bubble |
 |---|---|---|---|---|
-| `PC_F2` + `f2 Flush FF` | `F1` → `F2` | `PC_F2 Enable = NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | `PC_F2 <= 0`; `f2 Flush FF <= 1` (preset) | `f2 Flush FF.D = Redirect_Active OR Refetch` |
-| `IF/ID` | `F2` → `Decode` | `IF/ID_EN = HLT_EN AND NOT Stall_ID` | Clears to `0` (`NOP`) | `Mux[Z-82]` (`Flush_IF_ID`) before input; `Flush` port on `RST` |
-| `ID/EX1` | `Decode` → `EX1` | Always `1` | Clears controls to `0` (`NOP`) | `MUX[mi-3]` zeroes `WB`, `M`, `EX2`, `EX1` on `Flush_ID_EX1` |
-| `EX1/EX2` | `EX1` → `EX2` | Always `1` | Clears controls to `0` (`NOP`) | `MUX[qz-3]` zeroes `WB`, `M`, `EX2` on `Flush_EX1_EX2` |
-| `EX2/MEM` | `EX2` → `MEM` | Always `1` | Clears controls to `0` (`NOP`) | `MUX[-196]` zeroes `WB`, `M` on `RST` only |
-| `MEM/WB` | `MEM` → `WB` | Always `1` | Clears controls to `0` (`NOP`) | `MUX[-205]` zeroes `WB` on `RST` only (`MemOP`/`RET` cleared on `RST`) |
+| `PC` | Fetch (`F1`) | `PC_EN = HLT_PC_EN AND (NOT MemoryOP OR Redirect_Active OR Refetch)` | Sync load `M[0]` via `MUX[wZ-274]` under `RST_eff = 1` (no async clear) | — |
+| `PC_F2` + `f2 Flush FF` | `F1` → `F2` | `PC_F2 Enable = NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | `PC_F2 <= 0`; `f2 Flush FF <= 1` (`RST_eff` preset) | `f2 Flush FF.D = Redirect_Active OR Refetch` |
+| `IF/ID` | `F2` → `Decode` | `IF/ID_EN = HLT_EN AND NOT Stall_ID` | Clears to `0` (`NOP`) on `RST_eff` | `Mux[Z-82]` (`Flush_IF_ID`) before input; `Flush` port on `RST_eff` |
+| `ID/EX1` | `Decode` → `EX1` | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[mi-3]` zeroes `WB`, `M`, `EX2`, `EX1` on `Flush_ID_EX1` |
+| `EX1/EX2` | `EX1` → `EX2` | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[qz-3]` zeroes `WB`, `M`, `EX2` on `Flush_EX1_EX2` |
+| `EX2/MEM` | `EX2` → `MEM` | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-196]` zeroes `WB`, `M` on `RST_eff` only |
+| `MEM/WB` | `MEM` → `WB` | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-205]` zeroes `WB` on `RST_eff` only (`MemOP`/`RET` cleared on `RST_eff`) |
+| `SP` / `CCR REG` | `MEM` / `EX1`–`EX2` | `StackOp` (`SP`); `Z_EN/N_EN/C_EN` (`CCR`) | `SP <= 4095` (`0xFFF`); `CCR <= "000"` on `RST_eff` | — |
 
 ---
 
@@ -22,8 +24,8 @@
 
 | Field | Diagram Cell | Width | Source | Destination | Reset (`RST`) |
 |---|---|---:|---|---|---|
-| `PC_F2` | `pxEL5e6bgHbEdCMaS-wZ-352` | 32 (12 used) | `PC` (`JUNC(i-16)`) | `MUX[TA-5]` (re-fetch), `IF/ID.PC` | `0` |
-| `F2_Flush` | `gvyOLyOixpWHGuaWryZw-4` | 1 | `Redirect_Active OR Refetch` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) | **`1`** (preset) |
+| `PC_F2` | `pxEL5e6bgHbEdCMaS-wZ-352` | 32 (12 used) | `PC` (`JUNC(i-16)`) | `MUX[TA-5]` (re-fetch), `IF/ID.PC` | `0` (`RST_eff`) |
+| `F2_Flush` | `gvyOLyOixpWHGuaWryZw-4` | 1 | `Redirect_Active OR Refetch` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) | **`1`** (`RST_eff` preset) |
 
 - **Note:** `Mem.ReadData` (`y7s1uTAKwU-upL5AMMcX-8`) acts as the synchronous 32-bit F2 instruction/data output register inside the M10K RAM block (`VHDL_STYLE_GUIDE.md`).
 
@@ -62,9 +64,9 @@
 | Group | Diagram Cell | Signals | Status |
 |---|---|---|---|
 | `EX1` | `lMy2ZUsteP7GXWfD9EDb-49` | `ALUSrc` (1), `InOP` (1), `OutOp` (1), `MOVS` (1), `FlagWrite` (1), `CarryWrite` (1), `SETC` (1) | **Confirmed** |
-| `EX2` | `lMy2ZUsteP7GXWfD9EDb-48` | `CondJump` (1) | `[Pending EX2 Review]` |
-| `M` | `lMy2ZUsteP7GXWfD9EDb-47` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1) + `[CALL, INT Pending MEM Review]` | `RET/RTI` & `MemoryOP` confirmed |
-| `WB` | `lMy2ZUsteP7GXWfD9EDb-46` | `RegWrite` (1), `MemToReg` (1) | Confirmed |
+| `EX2` | `lMy2ZUsteP7GXWfD9EDb-48` | `CondJump` (1) | **Confirmed** |
+| `M` | `lMy2ZUsteP7GXWfD9EDb-47` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1), `CALL` (1), `INT` (1) (7 bits) | **Confirmed** |
+| `WB` | `lMy2ZUsteP7GXWfD9EDb-46` | `RegWrite` (1), `MemToReg` (1) | **Confirmed** |
 
 ---
 
@@ -90,7 +92,7 @@
 | Group | Diagram Cell | Signals | Status |
 |---|---|---|---|
 | `EX2` | `lMy2ZUsteP7GXWfD9EDb-52` | `CondJump` (1) | **Confirmed:** Feeds `AJkUFUV-pGmjdCgnBkmP-166` (`AND` with `MUX[v-40]`) |
-| `M` | `lMy2ZUsteP7GXWfD9EDb-51` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1) + `[CALL, INT Pending MEM Review]` | `RET/RTI` feeds `AJkUFUV-pGmjdCgnBkmP-122` (`AND FUNC[1]`) |
+| `M` | `lMy2ZUsteP7GXWfD9EDb-51` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1), `CALL` (1), `INT` (1) (7 bits) | **Confirmed:** `RET/RTI` feeds `AJkUFUV-pGmjdCgnBkmP-122` (`AND FUNC[1]`) |
 | `WB` | `lMy2ZUsteP7GXWfD9EDb-50` | `RegWrite` (1), `MemToReg` (1) | Feeds `FORWARDING UNIT` & `HAZERD DETECTION UNIT`; **`EX1/EX2.RTI`** (`AJkUFUV-pGmjdCgnBkmP-131`) joins `WB` bus into `MUX[-196]` |
 
 ---
@@ -104,17 +106,17 @@
 | `CalculatedValue` | `4NL-17fKrg2pSqvsIYHU-5` | 32 | `EX1/EX2.CalculatedValue` (`ZOOd-4`) | `FORWARDING UNIT` (`JUNC(-263)`), `MEM/WB.CalculatedValue` |
 | `CalculatedAddress` | `4NL-17fKrg2pSqvsIYHU-5` | 32 (12 used) | EX2 `ADDER` (`ZOOd-5`) | `MUX[nq-5]` (`_z2ynw5i84YSIfWhdnnq-3`) |
 | `ReadData2(Forwarded)` | `4NL-17fKrg2pSqvsIYHU-5` | 32 | `EX1/EX2.ReadData2(Forwarded)` (`2mi-27`) | `StoreData` `MUX[Z-61]` (`-wZ-68`) |
-| `PC` | `4NL-17fKrg2pSqvsIYHU-5` | 32 (12 used) | `EX1/EX2.PC` (`-wZ-56`) | `+1` (`-wZ-70`), `+2` (`-wZ-381`), `JUNC(-499)` (`HWINT` PC) |
-| `CCR` | `4NL-17fKrg2pSqvsIYHU-5` | 3 | Direct `CCR REG` via `JUNC(-111)` (`Bp7aH2Xenu6jLRE5qLfv-98`) | `JUNC(-499)` (`CCR TO PC[31:29]` `[Pending MEM Review]`) |
+| `PC` | `4NL-17fKrg2pSqvsIYHU-5` | 32 (12 used) | `EX1/EX2.PC` (`-wZ-56`) | `+1` (`-wZ-70`), `+2` (`-wZ-381`), `JUNC(-499)` (`HWINT` PC, `[31:12]=0`) |
+| `CCR` | `4NL-17fKrg2pSqvsIYHU-5` | 3 | Direct `CCR REG` via `JUNC(-111)` (`Bp7aH2Xenu6jLRE5qLfv-98`) | `JUNC(-499)` (`CCR TO PC[31:29]` `{C, N, Z}`) |
 | `WriteAddress` (`D`) | `4NL-17fKrg2pSqvsIYHU-5` | 3 | `EX1/EX2.WriteAddress` (`OOd-27`) | `FORWARDING UNIT`, `HAZERD DETECTION UNIT`, `MEM/WB.WriteAddress` |
-| `FUNC[0]` | `4NL-17fKrg2pSqvsIYHU-5` | 1 | `EX1/EX2.FUNC[0]` (`Yym-22`) | `SP` (`4Yym-4`) & `SP unit` (`FW9-15`) |
-| `HWINT` | `pxEL5e6bgHbEdCMaS-wZ-422` | 1 | `EX1/EX2.HWINT` (`wZ-421`) | `HWINT OR` (`wZ-470`), `INT UNIT` (`wZ-427` → `REST`) |
+| `FUNC[0]` | `4NL-17fKrg2pSqvsIYHU-5` | 1 | `EX1/EX2.FUNC[0]` (`Yym-22`) | `SP` (`4Yym-4`) & `SP unit` (`FW9-15`, `AJkUFUV-180`: `SP+1` vs `SP-1` update & `SP+1` vs `SP` address; `RST <= 4095`) |
+| `HWINT` | `pxEL5e6bgHbEdCMaS-wZ-422` | 1 | `EX1/EX2.HWINT` (`wZ-421`) | `HWINT OR` (`wZ-470`), `INT UNIT` (`wZ-427` → `REST`), `MUX[wZ-61]` (`wZ-122`) |
 
 ### Control Groups (Flushed to `0` by `MUX[-196]` on `RST`)
 
 | Group | Diagram Cell | Signals | Status |
 |---|---|---|---|
-| `M` | `lMy2ZUsteP7GXWfD9EDb-64` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1) + `[CALL, INT Pending MEM Review]` | `MemoryOP` also drives `PC_EN` (`AND[w-91]`) |
+| `M` | `lMy2ZUsteP7GXWfD9EDb-64` | `MemRead` (1), `MemWrite` (1), `MemoryOP` (1), `StackOp` (1), `RET/RTI` (1), **`CALL` (1), `INT` (1)** (7 bits) | `MemoryOP` drives `PC_EN` (`AND[w-91]`) & Mem MUXes; `CALL`/`INT` tapped at `JUNC(AJkUFUV-204)` → `MUX[wZ-61]` (`wZ-122`); `wZ-138` → `wZ-142` (`MEM/WB`) |
 | `WB` | `lMy2ZUsteP7GXWfD9EDb-53` | `RegWrite` (1), `MemToReg` (1), **`RTI` (1)** | `RegWrite` & `MemToReg` feed `FORWARDING UNIT` & `HAZERD DETECTION UNIT`; `RTI` from `EX1/EX2` (`-131`) |
 
 ---
@@ -128,7 +130,8 @@
 | `CalculatedValue` | `4NL-17fKrg2pSqvsIYHU-8` | 32 | `EX2/MEM.CalculatedValue` (`ZOOd-9`) | `MemoryToReg` `MUX[b-14]` (`EDb-16`) |
 | `WriteAddress` (`D`) | `4NL-17fKrg2pSqvsIYHU-8` | 3 | `EX2/MEM.WriteAddress` (`OOd-29`) | `RegFile.WriteReg` (`EDb-30`), `FORWARDING UNIT` (`fv-291`) |
 
-- **Note:** Loaded memory data (`Mem.ReadData`, `9EDb-9`) is already registered inside synchronous M10K `Mem` on the `EX2/MEM → MEM/WB` rising edge and feeds `MUX[b-14]`, `MUX[-100]` (`PC`), and `MUX[-477]` (`CCR[2:0]`) directly — saving a redundant 32-bit `MEM/WB` data register.
+- **Enable & Phase-1 Justification (`Enable = '1'` permanently):** M10K `Mem` (`y7s1uTAKwU-upL5AMMcX-8`) updates `ReadData` synchronously on `rising_edge(clk)` without a register enable or flush control. Keeping `MEM/WB.Enable = '1'` permanently aligns `Mem.ReadData` in lockstep with `MEM/WB.WB` (`RegWrite`, `MemToReg`, `RTI`), `MEM/WB.WriteAddress`, and `MEM/WB.RET/RTI`, saving a 32-bit data register (~32 FFs) and keeping Load-Use stalls at 3 cycles. (By contrast, the front end keeps 2-stage Fetch `F1 + F2 → IF/ID` because `IF/ID` must freeze on `Stall_ID`/`HLT` and isolate Decode from `EX2/MEM.MemoryOP` structural overwrites, which M10K `dataout` cannot hold.)
+- **RegFile Lockstep (`falling_edge(clk)`):** `RegFile` (`vz9jb92U3HGyZV1t29Dn-2`) writes `MUX[b-14]` on `falling_edge(clk)` (1st half-cycle) and reads combinationally (2nd half-cycle) before the next `rising_edge(clk)` into `ID/EX1`, resolving the 4-instruction WB-to-ID gap cleanly without forwarding/bypass MUX overhead.
 
 ### Control Fields (Flushed to `0` by `MUX[-205]` / `RST`)
 

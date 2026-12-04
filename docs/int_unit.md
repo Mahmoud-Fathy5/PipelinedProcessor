@@ -26,7 +26,7 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 | `EX2/MEM HWINT` | `JUNC(-462)` (`EX2/MEM.HWINT`) | `pxEL5e6bgHbEdCMaS-wZ-427` | `1` when `HWINT` reaches the MEM stage and commits its stack push |
 | `F2 Invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-26`) | `qfSZg633nGm4mspZ3mM2-19` | `MEM/WB.MemOP OR F2_Flush`; `1` when `Mem.ReadData` is not a valid instruction/vector |
 | `Imm32 And not F2invalid` | `CU` (`qfSZg633nGm4mspZ3mM2-23`) | `qfSZg633nGm4mspZ3mM2-26` | `op4 AND NOT F2_invalid`; `1` when `F2` currently carries Word 2 of an instruction in `IF/ID` |
-| `HALTED` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-46`) | `AJkUFUV-pGmjdCgnBkmP-42` | `1` when CPU is halted (blocks `Inject HWINT` until `RST`) |
+| `HALTED` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-46`) | `AJkUFUV-pGmjdCgnBkmP-42` | `1` when CPU is halted (blocks `Inject HWINT` until `RST_eff`) |
 | `RET/RTI_in_pipe` | `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`) | `AJkUFUV-pGmjdCgnBkmP-106` | `1` while `RET`/`RTI` is draining in `IF/ID..EX2/MEM` (blocks `Inject HWINT` until `PC` returns) |
 
 ### Outputs
@@ -34,7 +34,7 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 | Signal | Target | Edge / Cell ID | Logic & Function |
 |---|---|---|---|
 | `Inject HWINT` | `MUX[-399]` | `qfSZg633nGm4mspZ3mM2-3` | Replaces `DEMUX` output with constant `HWINT` (`0xE000001F`) on a clean F2 boundary |
-| `REST` | `HWINT PENDING FF` | `pxEL5e6bgHbEdCMaS-wZ-424` | Clears `HWINT PENDING FF` when `EX2/MEM.HWINT = 1` (or `RST`) |
+| `REST` | `HWINT PENDING FF` | `pxEL5e6bgHbEdCMaS-wZ-424` | Clears `HWINT PENDING FF` when `EX2/MEM.HWINT = 1` (or `RST_eff`) |
 | `ISINT?` | `MUX[-359]` (F1 `Mem.Address`) | `pxEL5e6bgHbEdCMaS-wZ-363` | Selects vector index instead of `PC` |
 | `INT INDEX` | `MUX[-359]` (F1 `Mem.Address`) | `pxEL5e6bgHbEdCMaS-wZ-364` | 2-bit vector address (`01` = 1, `10` = 2, `11` = 3) |
 | `IS_HWINT?` | `IF/ID.HWINT` | `pxEL5e6bgHbEdCMaS-wZ-413` | Marks injected `HWINT` inside `IF/ID` (propagated to `ID/EX1 → EX1/EX2 → EX2/MEM`) |
@@ -115,5 +115,5 @@ sequenceDiagram
    | `INT 1` | `1` | `0` | `1` | `11` (`3`) | `M[3]` |
 
 3. **Pending flag clear (`REST`) & false-trigger guard:**
-   - `REST` is driven by **`EX2/MEM.HWINT`** (`OR RST`), so if an older branch/jump flushes an injected `HWINT` before it commits in MEM, `HWINT PENDING FF` stays `1` and automatically re-injects `HWINT` once the pipeline clears.
+   - `REST` is driven by **`EX2/MEM.HWINT`** (`OR RST_eff`, where `RST_eff` comes from `RST_FSM` and maps to active-low `rst = '0'` in VHDL), so `HWINT PENDING FF` (`pxEL5e6bgHbEdCMaS-wZ-396`) resets cleanly on `RST_eff` and otherwise stays `1` until `HWINT` commits in MEM — if an older branch/jump flushes an injected `HWINT`, it automatically re-injects once the pipeline clears.
    - `JUNC(-370)` sits after `DEMUX[b-35]` (forces `0` on Word 2) and `Mux[Z-82]` (forces `0` on `F2_invalid` / branch flush), so non-instruction words from Von-Neumann `Mem.ReadData` with bit `3 = 1` never false-trigger `ISINT?`.

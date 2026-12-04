@@ -2,7 +2,7 @@
 
 > **Diagram Block:** `CU` (`LMWrpkwF24qis-vl7IBs-1`) in Decode Stage  
 > **Source of truth:** [instructions.md](instructions.md#L239-L285) + [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml)  
-> **Status:** Fetch-facing signals **confirmed**; Decode/EX1/EX2/MEM/WB control outputs marked `[Pending Review]` until their respective stages are reviewed.
+> **Status:** **Confirmed** across all pipeline stages (Fetch, Decode, EX1, EX2, MEM, and WB).
 
 ---
 
@@ -16,8 +16,8 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 | `F2_invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) | 1 | Wired (`yZw-10`) | `MEM/WB.MemOP OR F2_Flush` — qualifies Word 2 arrival & ID `Jump or Call` |
 | `MemoryOP` | `EX2/MEM` (`Y2mi-1` via `JUNC(-228)`) | 1 | **Remove (unused)** | Leftover wire from prior `PC EN` scheme; now handled by `AND[w-91]`/`OR[A-11]` |
 | `FUNC[2:0]` (`Inst[2:0]`) | `IF/ID` (`AJkUFUV-pGmjdCgnBkmP-31` via `JUNC(v-16)`) | 3 | **Wired** | Required for `IS_HLT?`, `SETC`, `OutOp`, `InOp`, `FlagWrite`, `CarryWrite`, `MemRead`, `MemWrite`, `StackOp`, `Jump or Call`, `CALL`, `RET`/`RTI`, `ReadsA`/`ReadsB` |
-| `INT` (`Inst[3]`) | `IF/ID` (`gvyOLyOixpWHGuaWryZw-153` via `SDd_2b52jzO62SN0eETA-20`) | 1 | **Wired** | Distinguishes `INT`/`HWINT` vs `CALL` for `PushFlags` (`Interrupt`), `PC+1`/`PC` vs `PC+2` (`CALL`) |
-| `HW` (`Inst[4]`) / `IDX` (`Inst[5]`) | `IF/ID` | 1+1 | `[Pending Interrupt Review]` | `HW` (`Inst[4]`) distinguishes `HWINT` (`PC`) vs `SWINT` (`PC+1`) in MEM if not carried separately via `IF/ID.HWINT` |
+| `INT` (`Inst[3]`) | `IF/ID` (`gvyOLyOixpWHGuaWryZw-153` via `SDd_2b52jzO62SN0eETA-20`) | 1 | **Wired** | Carried in `M` (`Interrupt`/`PushFlags`); distinguishes `INT`/`HWINT` vs `CALL` for `PC+1`/`PC` vs `PC+2` (`MUX[wZ-61]`) |
+| `HW` (`Inst[4]`) / `IDX` (`Inst[5]`) | `IF/ID` | 1+1 | **Confirmed** | Handled by `INT UNIT` for vector address (`1/2/3`), while `IF/ID.HWINT → EX2/MEM.HWINT` selects `PC` vs `PC+1` in MEM |
 
 ---
 
@@ -48,7 +48,7 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 
 ---
 
-## 4. Outputs — Pipeline Control Signals (`[Pending Stage Review]`)
+## 4. Outputs — Pipeline Control Signals (Confirmed)
 
 | Output Signal | Stage Used | Equation (`instructions.md` §4) | Status / Notes |
 |---|---|---|---|
@@ -61,12 +61,12 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 | `CarryWrite` | EX1 (`CCR REG`) | `(IsALU AND NOT F2) OR SETC` | **Confirmed:** `C` write enable (`C_EN` gated with `NOT ConditionalJump` in EX1) |
 | `SETC` | EX1 (`Carry_in`) | `IsSYS AND F1` | **Confirmed:** Forces `Carry_in = ALU_C OR SETC = 1` into `MUX[-477]` |
 | `CondJump` | EX2 (`AND[AJkUFUV-pGmjdCgnBkmP-166]`) | `IsCTL AND op4 AND NOT (F2 AND F1)` | **Confirmed:** Qualifies `MUX[v-40]` for `JZ`/`JN`/`JC` only (`JMP`/`CALL`/`INT`/`HWINT` resolve in ID) |
-| `MemRead` | MEM (`MUX[-126]`) | `(IsMEM AND NOT F0) OR (IsCTL AND NOT op4 AND NOT F0)` | `[Pending MEM Review]` `POP`, `LDD`, `RET`, `RTI` |
-| `MemWrite` | MEM (`MUX[-122]`) | `(IsMEM OR IsCTL) AND F0` | `[Pending MEM Review]` `PUSH`, `STD`, `CALL`, `INT`, `HWINT` |
-| `MemoryOP` | MEM (`MUX[Db-3]`) | `MemRead OR MemWrite` | `[Pending MEM Review]` Structural hazard signal |
-| `StackOp` | MEM (`SP`, `MUX[nq-5]`) | `(IsMEM AND NOT op4) OR (IsCTL AND (NOT op4 OR F0))` | `[Pending MEM Review]` Enables SP update & selects SP address (`FUNC[0]` selects `+1`/`-1`) |
-| `CALL` | MEM (`+2` `wZ-386`) | `IsCTL AND op4 AND F0 AND NOT INT` | `[Pending MEM Review]` Selects `PC+2` push value |
-| `Interrupt` / `PushFlags` | MEM | `INT` | `[Pending Interrupt/MEM Review]` Pushes `PC(+1)` + `CCR` |
-| `RET` / `RTI` | `RET/RTI OR`, MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0` *(no separate `RTI` CU output)* | `RET_RTI` feeds `RET/RTI OR` (`-90`); `RTI` is derived later in EX2 as `EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-pGmjdCgnBkmP-122`) → `EX2/MEM.WB` → `MEM/WB.WB` (`2 FFs`) |
-| `MemToReg` | WB (`MUX[b-14]`) | `IsMEM AND NOT F0` | `[Pending WB/Decode Review]` Also Load-Use hazard flag |
-| `RegWrite` | WB (`RegFile`) | `(IsALU AND NOT (IsALU AND NOT op1 AND op0)) OR InOp OR (IsMEM AND NOT F0)` | `[Pending WB Review]` Excludes `CMP` |
+| `MemRead` | MEM (`MUX[-126]`) | `(IsMEM AND NOT F0) OR (IsCTL AND NOT op4 AND NOT F0)` | **Confirmed:** `POP`, `LDD`, `RET`, `RTI` (via `EX2/MEM.M` when `MemoryOP = 1`) |
+| `MemWrite` | MEM (`MUX[-122]`) | `(IsMEM OR IsCTL) AND F0` | **Confirmed:** `PUSH`, `STD`, `CALL`, `INT`, `HWINT` (via `EX2/MEM.M` when `MemoryOP = 1`) |
+| `MemoryOP` | MEM (`MUX[Db-3]`, `MUX[-122]`, `MUX[-126]`, `F2_invalid`) | `MemRead OR MemWrite` | **Confirmed:** Structural hazard & fetch/data MUX select (`EX2/MEM.M` → `MEM/WB.MemOP`) |
+| `StackOp` | MEM (`SP` `FW9-14`, `MUX[nq-5]`) | `(IsMEM AND NOT op4) OR (IsCTL AND (NOT op4 OR F0))` | **Confirmed:** Selects `SP_addr` on `MUX[nq-5]` & enables `SP` update via `MUX[FW9-14]` (`FUNC[0]=0`: pre-inc `SP_addr=SP+1, SP_next=SP+1`; `FUNC[0]=1`: post-dec `SP_addr=SP, SP_next=SP-1`; `RST: SP<=4095`) |
+| `CALL` | MEM (`MUX[wZ-61]`) | `IsCTL AND op4 AND F0 AND NOT INT` | **Confirmed:** Carried in `M` (`AJkUFUV-pGmjdCgnBkmP-204` → `wZ-122`); selects `PC+2` on `StoreData` `MUX[wZ-61]` |
+| `Interrupt` / `PushFlags` | MEM (`MUX[wZ-61]`) | `INT` | **Confirmed:** Carried in `M` (`AJkUFUV-pGmjdCgnBkmP-204` → `wZ-122`); with `EX2/MEM.HWINT`, selects `{CCR[2:0], PC+1}` (`SWINT`) or `{CCR[2:0], PC}` (`HWINT`) with `[31:29] = {C, N, Z}` |
+| `RET` / `RTI` | `RET/RTI OR`, MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0` *(no separate `RTI` CU output)* | **Confirmed:** `RET_RTI` feeds `RET/RTI OR` (`-90`) & `MEM/WB.RET/RTI`; `RTI = EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-122`) → `EX2/MEM.WB` → `MEM/WB.WB` (`RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]` and masks `PC[31:29] = 000`) |
+| `MemToReg` | WB (`MUX[b-14]`) | `IsMEM AND NOT F0` | **Confirmed:** Selects `Mem.ReadData` (`EDb-9`) over `MEM/WB.CalculatedValue` (`EDb-16`) on `POP`/`LDD` (`0` = ALU/`IN` result; also Load-Use flag) |
+| `RegWrite` | WB (`RegFile`, `FORWARDING`) | `(IsALU AND NOT (IsALU AND NOT op1 AND op0)) OR InOp OR (IsMEM AND NOT F0)` | **Confirmed:** Writes `RegFile` on `falling_edge(clk)` for ALU (except `CMP`), `IN`, `POP`, `LDD`; `MEM/WB.RegWrite` (`Bp7a-306`) also feeds `FORWARDING UNIT` |
