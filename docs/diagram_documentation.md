@@ -65,7 +65,7 @@ Because `Mem` is a synchronous M10K RAM ([VHDL_STYLE_GUIDE.md](../agents/VHDL_ST
   - **`REST`** (`wZ-424` → `HWINT PENDING FF`): driven by **`EX2/MEM.HWINT`**, so `HWINT PENDING FF` stays set until `HWINT` commits in MEM — if a branch flush squashes `HWINT` earlier, it automatically re-injects.
   - **`ISINT?`** (`wZ-363` → `MUX[-359]`): `F2_Inst[3] OR (IF/ID.Inst[3] AND F2_invalid)`.
   - **`INT INDEX`** (`wZ-364` → `MUX[-359]`): selects `{~HW, HW OR IDX}` (`1` = `HWINT`, `2` = `INT 0`, `3` = `INT 1`) from `IF/ID.Inst[5:4]` when `IF/ID.Inst[3] AND F2_invalid` is retrying, else from `F2_Inst[5:4]`. When `EX2/MEM.MemoryOP` steals `Mem` during `F2`, `W8_IMM32` stalls `IF/ID` and `INT UNIT` retries `M[vector]` until `Mem` is free.
-  - `IS_HWINT?` (`wZ-413`) → wired into `IF/ID.HWINT` *(optional cleanup: read `IF/ID.Instruction[4]` in Decode instead)*.
+  - `HWINT` is derived in Decode as `IF/ID.Instruction[4] AND IF/ID.Instruction[3]` (`HW AND INT`) after `Mux[Z-82]` and `MUX[-103]` (`IF/ID.HWINT` FF and `INT UNIT.IS_HWINT?` removed), feeding `ID/EX1.HWINT` and `HWINT OR` so flushed/swapped cycles never carry a ghost `HWINT = 1`.
 
 ### False-Trigger Guard on `Instruction[5:3]`
 Because `Mem` is Von-Neumann, `Mem.ReadData` also carries non-instruction words whose bit `3` can be `1`:
@@ -109,8 +109,8 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 - **`Jump or Call` Gate:** `Not Stall_ID` (`AJkUFUV-pGmjdCgnBkmP-88`) also feeds `AND[gvyOLyOixpWHGuaWryZw-48]` (`Jump or Call AND not F2 Invalid AND Not Stall_ID`).
 
 ### 3.5 `RET` / `RTI` In-Flight Squash & `EX2/MEM` / `MEM/WB` Flush Cleanup (Confirmed)
-- **`RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`):** Combines `CU RET/RTI` (`-92`), `ID/EX1 RET/RTI` (`-93`), `EX1/EX2 RET/RTI` (`-94`), and `EX2/MEM RET/RTI` (`-95`) into **`RET/RTI_in_pipe`** (`-96`), wired to `HAZERD DETECTION UNIT` (`-104`) and `INT UNIT` (`-106`), while `MEM/WB.RET/RTI` (`wZ-152`) stays separate for `Redirect_Active`.
-- **Pipeline Isolation:** `Flush_IF_ID` (`Mux[Z-82]`) asserts on `RET/RTI_in_pipe OR MEM/WB.RET`, converting all sequential instructions fetched behind `RET`/`RTI` into `NOP`s before `IF/ID` and `JUNC(-370)`. `INT UNIT` also gates `Inject HWINT` with `AND NOT RET/RTI_in_pipe`.
+- **`RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`):** Combines `CU RET/RTI` (`-92`), `ID/EX1 RET/RTI` (`-93`), `EX1/EX2 RET/RTI` (`-94`), and `EX2/MEM RET/RTI` (`-95`) into **`RET/RTI_in_pipe`** (`-96`), wired to `HAZERD DETECTION UNIT` (`-104`), while `MEM/WB.RET/RTI` (`wZ-152`) stays separate for `Redirect_Active`. *(No `RET/RTI_in_pipe` gate is needed inside `INT UNIT` because `Mux[Z-82]` clears `IF/ID.Instruction[4:3]` before Decode reads `HWINT = Instruction[4] AND Instruction[3]`, leaving `HWINT PENDING FF` set to retry cleanly.)*
+- **Pipeline Isolation:** `Flush_IF_ID` (`Mux[Z-82]`) asserts on `RET/RTI_in_pipe OR MEM/WB.RET`, converting all sequential instructions (and any injected `HWINT`) fetched behind `RET`/`RTI` into `NOP`s before `IF/ID` and `JUNC(-370)`.
 - **Clean `EX2/MEM` & `MEM/WB` Flushes:** Because no post-`RET` instruction can enter EX1, **`Flush_EX2_MEM` (`MUX[-196]`) = `RST`** and **`Flush_MEM_WB` (`MUX[-205]`) = `RST`**.
 
 ---
@@ -216,7 +216,7 @@ Therefore, `JUNC(-370)` only ever sees a valid Word 1 (where the assembler guara
 1. **12-Bit (`[11:0]`) Address/PC/SP Trims & Zero-Extension (`-200` FFs):**
    - `PC`, `PC_F2`, `SP` (`4095`), `EX2/MEM.CalculatedAddress`, and all Fetch / EX2 / MEM address adders and MUXes are **`12` bits (`11 downto 0`)**, matching `4096 × 32`-bit M10K `Mem`.
    - `EX1/EX2.ReadData1(Forwarded)` and `EX1/EX2.Immediate-Offset` are also trimmed **`32 → 12` bits** (while `ID/EX1.imm32` remains **32 bits** for EX1 ALU ops such as `IADD`, `LDM`, `SHL`, and `SHR`, then `[11:0]` is sliced into `EX1/EX2` for the 12-bit EX2 `ADDER` and `CondJump` target).
-   - Inter-stage FFs drop `619 → 459` bits, and total sequential state FFs drop **`690 → 490` bits** (`-200` FFs, excl. `RegFile` & `Mem`; optionally **`444` / `475` bits** if `IF/ID` omits `RESERVED[17:6]` `-12b` and `MEM` derives `MemoryOP = MemRead OR MemWrite` `-3b`).
+   - Inter-stage FFs drop `618 → 458` bits, and total sequential state FFs drop **`689 → 489` bits** (`-200` FFs, excl. `RegFile` & `Mem`; optionally **`443` / `474` bits** if `IF/ID` omits `RESERVED[17:6]` `-12b` and `MEM` derives `MemoryOP = MemRead OR MemWrite` `-3b`).
    - **Unsigned Zero-Extend / Direct Slice:** Widen `PC` (`CALL` `PC+2`) with `(31 downto 12 => '0') & pc[11:0]` (never sign-extend unsigned `PC`); on `INT`/`HWINT`, pack `CCR[2:0] & (28 downto 12 => '0') & pc_saved[11:0]`; on Reset `M[0]`, `RET`, and `RTI`, slice `Mem.ReadData[11:0]` directly while `RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`.
 2. **Shared EX1 `ALU` Adder/Subtractor & Shifter:** One shared 33-bit adder/subtractor (`A + B_eff + cin`) handles `ADD`/`IADD` (`B, 0`), `SUB`/`CMP` (`~B, 1`), and `INC` (`0, 1`), paired with one shared reversible barrel shifter for `SHL`/`SHR`.
 3. **Collapsed EX1 Port B MUX:** `MUX[wZ-36]` (`ALUSrc`) and `MUX[AJkUFUV-pGmjdCgnBkmP-109]` (`InOp`) collapse into a single 3-way priority MUX (`IN.PORT` > `imm32` > `FwdB`).

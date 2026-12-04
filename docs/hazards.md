@@ -20,8 +20,8 @@
 | **C1** | Control | Two-word immediate / `M[vector]` mis-execution & false `ISINT?` | `DEMUX[b-35]` peels Word 2 to `imm32` and injects `NOP` into `IF/ID`; `W8_IMM32 = op4 & F2_invalid` handles delayed Word 2/`M[vector]` | 1 Word 2 fetch cycle (+1 if `MemoryOP` collides) |
 | **C2** | Control | Unconditional redirect (`JMP`, `CALL`, `INT 0/1`, `HWINT`) | Early Decode resolution (`DEMUX` + `Jump or Call AND ~F2_invalid AND ~Stall_ID`); sets `F2_Flush = 1` (1 wrong-path word squashed) | 1 flushed `F2` cycle (`ID/EX1` clean) |
 | **C3** | Control | Conditional branch (`JZ`, `JN`, `JC` — Predict NOT Taken) | Resolved in `EX2` (`MUX[v-40] & CondJump`); overrides ID jumps (`MUX[l0-2]`); flushes `IF/ID`, `ID/EX1`, `EX1/EX2`, clears tested flag & speculative `HLT` | 0 (not taken) / 3 flushes (taken) |
-| **C4** | Control | Subroutine / interrupt return (`RET`, `RTI`) | `RET/RTI_in_pipe` (`RET/RTI OR`) flushes `Mux[Z-82]` (`IF/ID`) and blocks `Inject HWINT` for all 4 cycles until `MEM/WB.RET` loads `M[SP+1]` | Full drain (4–5 cycles) |
-| **C5** | Control | Async `HWINT` arrival during Word 2 / `F2_invalid` / `RET` / `HLT` / taken branch | `HWINT PENDING FF` holds interrupt until clean F2 cycle (`~HWINT_EXIST & ~F2_invalid & ~Imm32 & ~HALTED & ~RET/RTI_in_pipe`) and clears via `EX2/MEM.HWINT` (`REST`); `HLT` freezes until `RST_eff` | Clean auto-retry if flushed before MEM |
+| **C4** | Control | Subroutine / interrupt return (`RET`, `RTI`) | `RET/RTI_in_pipe` (`RET/RTI OR`) flushes `Mux[Z-82]` (`IF/ID`) until `MEM/WB.RET` loads `M[SP+1]`; any `HWINT` injected mid-return is zeroed before `IF/ID` so `PENDING FF` stays `1` | Full drain (4–5 cycles) |
+| **C5** | Control | Async `HWINT` arrival during Word 2 / `F2_invalid` / `RET` / `HLT` / taken branch | `HWINT PENDING FF` holds interrupt until clean F2 cycle (`~HWINT_EXIST & ~F2_invalid & ~Imm32 & ~HALTED`), clears via `EX2/MEM.HWINT` (`REST`), and auto-retries if flushed at `Mux[Z-82]` or before MEM | Clean auto-retry if flushed before MEM |
 | **R1** | Reset | Async/short external `reset` pulse vs 1-cycle synchronous M10K `M[0]` read | `RST_FSM` (`Wait_M0 → Load_PC → RUN`) holds `RST_eff = 1` for 2 rising edges (`Mem` reads `M[0]` → `PC` latches `M[0]`), then `F2_Flush = 1` skips `M[0]` | Deterministic 2-edge boot |
 
 ---
@@ -163,7 +163,7 @@ flowchart LR
 
 ### C4. Subroutine / Interrupt Return (`RET`, `RTI`) Unknown-Target Drain
 - **Problem:** `RET`/`RTI` must read `M[SP+1]` in `MEM`, so the return target does not reach `PC` until **`WB` (`MEM/WB.RET`)**. Sequential instructions fetched during those 4 cycles (`HLT`, `JMP`, `MemOP`, or `HWINT`) must not mutate state or trigger structural/interrupt side effects.
-- **How We Solved It:** **`RET/RTI OR` (`AJkUFUV-90`)** combines `CU`, `ID/EX1`, `EX1/EX2`, and `EX2/MEM` `RET/RTI` bits into **`RET/RTI_in_pipe`**, driving `Mux[Z-82]` (`Flush_IF_ID`) to inject `NOP`s every cycle in flight and gating off `INT UNIT.Inject_HWINT`. Because no younger instruction can enter `ID/EX1`, `EX2/MEM` and `MEM/WB` only ever need `RST_eff` on their flush MUXes.
+- **How We Solved It:** **`RET/RTI OR` (`AJkUFUV-90`)** combines `CU`, `ID/EX1`, `EX1/EX2`, and `EX2/MEM` `RET/RTI` bits into **`RET/RTI_in_pipe`**, driving `Mux[Z-82]` (`Flush_IF_ID`) to inject `NOP`s every cycle in flight. Because `Decode` derives `HWINT = IF/ID.Instruction[4] AND IF/ID.Instruction[3]` *after* `Mux[Z-82]`, any `HWINT` flushed at `Mux[Z-82]` stays pending in `HWINT PENDING FF` until `PC` returns, and no younger instruction can enter `ID/EX1`, so `EX2/MEM` and `MEM/WB` only ever need `RST_eff` on their flush MUXes.
 
 ### C5. Asynchronous External `HWINT`, Speculative Flush Cancellation, & `HLT` Freeze
 

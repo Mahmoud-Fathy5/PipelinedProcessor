@@ -17,7 +17,7 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 | `MemoryOP` | `EX2/MEM` (`Nj3jxXCfnzVE2U5aY2mi-1`) | 1 | **Removed (Verified)** | Leftover wire from prior `PC EN` scheme already removed in `Diagram-updated.drawio.xml`; `PC EN` now uses `AND[w-91]`/`OR[A-11]` |
 | `FUNC[2:0]` (`Inst[2:0]`) | `IF/ID` (`AJkUFUV-pGmjdCgnBkmP-31` via `JUNC(v-16)`) | 3 | **Wired** | Required for `IS_HLT?`, `SETC`, `OutOp`, `InOp`, `FlagWrite`, `CarryWrite`, `MemRead`, `MemWrite`, `StackOp`, `Jump or Call`, `CALL`, `RET`/`RTI`, `ReadsA`/`ReadsB` |
 | `INT` (`Inst[3]`) | `IF/ID` (`gvyOLyOixpWHGuaWryZw-153` via `SDd_2b52jzO62SN0eETA-20`) | 1 | **Wired** | Carried in `M` (`Interrupt`/`PushFlags`); distinguishes `INT`/`HWINT` vs `CALL` for `PC+1`/`PC` vs `PC+2` (`MUX[wZ-61]`) |
-| `HW` (`Inst[4]`) / `IDX` (`Inst[5]`) | `IF/ID` | 1+1 | **Confirmed** | Handled by `INT UNIT` for vector address (`1/2/3`), while `IF/ID.HWINT → EX2/MEM.HWINT` selects `PC` vs `PC+1` in MEM |
+| `HW` (`Inst[4]`) / `IDX` (`Inst[5]`) | `IF/ID` | 1+1 | **Confirmed** | Handled by `INT UNIT` for vector address (`1/2/3`), while Decode `HWINT` (`Inst[4] AND Inst[3]`) → `ID/EX1.HWINT → EX2/MEM.HWINT` selects `PC` vs `PC+1` in MEM |
 
 ---
 

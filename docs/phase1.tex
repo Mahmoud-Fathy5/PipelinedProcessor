@@ -1,0 +1,1174 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,margin=0.85in]{geometry}
+\usepackage{pdflscape}
+\usepackage{graphicx}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{multicol}
+\usepackage{tikz}
+\usepackage{fancyhdr}
+\usepackage[table]{xcolor}
+
+\definecolor{teal}{RGB}{31,99,132}
+\definecolor{subteal}{RGB}{14,116,144}
+\definecolor{navy}{RGB}{16,38,66}
+\definecolor{lg}{gray}{0.92}
+\definecolor{lg2}{gray}{0.55}
+\definecolor{bitbg}{gray}{0.88}
+\definecolor{ice}{RGB}{224,242,254}
+
+% Section style: clean teal headings matching the Phase 1 report
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{2.0ex plus .5ex}{1ex}{\normalfont\Large\color{teal}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{1.6ex plus .5ex}{.7ex}{\normalfont\large\color{teal}}}
+\makeatother
+
+% Footer: "N | Page"
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\thepage\,\textbar\,\textcolor{lg2}{Page}}
+\fancypagestyle{plain}{\fancyhf{}\renewcommand{\headrulewidth}{0pt}\fancyfoot[L]{\small\thepage\,\textbar\,\textcolor{lg2}{Page}}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+
+\begin{document}
+
+% ---------------- Cover Page ----------------
+\begin{titlepage}
+\thispagestyle{empty}
+\noindent\begin{minipage}[c]{0.18\textwidth}\mbox{}\end{minipage}%
+\begin{minipage}[c]{0.64\textwidth}\centering\small Cairo University Faculty of Engineering\\Computer Engineering Department\end{minipage}%
+\begin{minipage}[c]{0.18\textwidth}\mbox{}\end{minipage}
+
+\vspace{2.2cm}
+\begin{center}
+\rule{0.78\textwidth}{0.6pt}\\[14pt]
+{\fontsize{26}{34}\selectfont\color{teal} PHASE 1 COMPUTER\\ARCHITECTURE PROJECT\par}
+\vspace{10pt}
+\rule{0.78\textwidth}{0.6pt}
+
+\vspace{2.4cm}
+{\renewcommand{\arraystretch}{1.25}
+\arrayrulecolor{white}
+\begin{tabular}{p{8.6cm}p{3.0cm}}
+\rowcolor{navy}\color{white}\textbf{Name} & \color{white}\textbf{Code} \\
+\rowcolor{lg}{Mahmoud Fathy Ali} & {91250704} \\
+\rowcolor{white}{Mahmoud Mohamed Ahmed Taha} & {91250706
+} \\
+\rowcolor{lg}{Mohamed Medhat Saied} & {91250672} \\
+\rowcolor{white}{Esther Michelle Naguib} & {91250111} \\
+\end{tabular}\arrayrulecolor{black}}
+\end{center}
+
+\vfill
+\begin{center}
+{\color{teal}DECEMBER 2026}\\[2pt]
+{\small\color{teal}Computer Engineering Cairo University}
+\end{center}
+\end{titlepage}
+
+% ---------------- Instruction Bits ----------------
+\setcounter{page}{1}
+\setcounter{secnumdepth}{0}
+\section{Instruction Bits}
+
+\begin{center}
+\textbf{\small Universal Instruction Layout (Word 1)}\\[3pt]
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (14.4,0.46);
+\node[font=\scriptsize\ttfamily] at (1.00,0.23) {OPCODE};
+\node[font=\scriptsize\ttfamily] at (2.60,0.23) {A};
+\node[font=\scriptsize\ttfamily] at (3.80,0.23) {B};
+\node[font=\scriptsize\ttfamily] at (5.00,0.23) {D};
+\node[font=\scriptsize\ttfamily] at (7.70,0.23) {Reserved (0)};
+\node[font=\scriptsize\ttfamily] at (10.25,0.23) {IDX};
+\node[font=\scriptsize\ttfamily] at (11.15,0.23) {HW};
+\node[font=\scriptsize\ttfamily] at (12.05,0.23) {INT};
+\node[font=\scriptsize\ttfamily] at (13.45,0.23) {FUNC};
+\foreach \x in {0,2.0,3.2,4.4,5.6,9.8,10.7,11.6,12.5,14.4}
+  \draw[thick] (\x,-0.05) -- (\x,0.51);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.0,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.0,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (3.2,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (3.2,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.4,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.4,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.6,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.6,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (9.8,-0.04) {6};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (10.25,-0.04) {5};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (11.15,-0.04) {4};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (12.05,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (12.5,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (14.4,-0.04) {0};
+\end{tikzpicture}
+\end{center}
+
+\vspace{-6pt}
+\begin{multicols}{2}\footnotesize\raggedcolumns
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1pt}
+    \item \textbf{\texttt{op[4]}:} 2-word immediate flag
+    \item \textbf{\texttt{op[3:2]}:} Class (\texttt{SYS/ALU/MEM/CTRL})
+    \item \textbf{\texttt{op[1:0]}:} Subclass variant mode
+    \item \textbf{\texttt{A, B, D}:} Fixed register ports
+    \item \textbf{\texttt{Word 2}:} 32-bit imm/target (\texttt{op[4]=1})
+\end{itemize}
+\columnbreak
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{1pt}
+    \item \textbf{\texttt{Reserved[17:6]}:} Unused zeros (\texttt{0})
+    \item \textbf{\texttt{IDX[5]}:} Software vector index
+    \item \textbf{\texttt{HW[4]}:} Hardware interrupt select
+    \item \textbf{\texttt{INT[3]}:} Interrupt / push flags
+    \item \textbf{\texttt{FUNC[2:0]}:} ALU op / cond / \texttt{MemWrite}
+\end{itemize}
+\end{multicols}
+\vspace{2pt}
+
+{\renewcommand{\arraystretch}{1.25}
+\begin{longtable}{!{\vrule width 0.8pt}m{3.1cm}!{\vrule width 0.8pt}m{11.7cm}!{\vrule width 0.8pt}}
+\hline
+\centering\textbf{\texttt{Instruction}} & \centering\textbf{\texttt{Instruction Bits}} \tabularnewline
+\noalign{\hrule height 1.2pt}
+\endfirsthead
+\hline
+\centering\textbf{\texttt{Instruction}} & \centering\textbf{\texttt{Instruction Bits}} \tabularnewline
+\noalign{\hrule height 1.2pt}
+\endhead
+\makecell{\texttt{NOP}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00000};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{HLT}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00000};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {001};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{SETC}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00000};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {010};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{NOT Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rdst};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {101};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{INC Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rdst};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {010};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{OUT Rsrc}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00001};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {000};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (7.12,0.22) {Unused (0)};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{IN Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00001};
+\node[font=\scriptsize\ttfamily] at (2.85,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{MOV Rsrc, Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {000};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{SWAP Rsrc, Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00110};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {000};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{MOVS Rsrc, Rdst}\\[-2pt]{\tiny (Internal)}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00111};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {000};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{CMP Rsrc1, Rsrc2}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00101};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc1};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc2};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (7.12,0.22) {Unused (0)};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {001};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{ADD Rdst,\\Rsrc1, Rsrc2}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc1};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc2};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{SUB Rdst,\\Rsrc1, Rsrc2}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc1};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc2};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {001};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{AND Rdst,\\Rsrc1, Rsrc2}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc1};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc2};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {100};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{IADD Rdst,\\Rsrc, Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {10100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{SHL Rdst, Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {10100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rdst};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {011};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{SHR Rdst, Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {10100};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rdst};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {110};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{LDM Rdst, Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {10100};
+\node[font=\scriptsize\ttfamily] at (2.85,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{LDD Rdst,\\Offset(Rsrc)}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11000};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {000};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Offset};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+{\ttfamily\makecell{STD Rsrc1,\\Offset(Rsrc2)}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11000};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {Rsrc2};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc1};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (7.12,0.22) {Unused (0)};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {001};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Offset};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{PUSH Rsrc}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {01000};
+\node[font=\scriptsize\ttfamily] at (2.15,0.22) {000};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (3.55,0.22) {Rsrc};
+\draw[thick] (2.85,-0.05) -- (2.85,0.49);
+\node[font=\scriptsize\ttfamily] at (7.12,0.22) {Unused (0)};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {001};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (2.85,-0.04) {24};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (2.85,-0.04) {23};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{POP Rdst}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {01000};
+\node[font=\scriptsize\ttfamily] at (2.85,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (4.95,0.22) {Rdst};
+\draw[thick] (4.25,-0.05) -- (4.25,0.49);
+\node[font=\scriptsize\ttfamily] at (7.83,0.22) {Unused (0)};
+\draw[thick] (5.65,-0.05) -- (5.65,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (4.25,-0.04) {21};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (4.25,-0.04) {20};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (5.65,-0.04) {18};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (5.65,-0.04) {17};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{JZ Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{JN Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {010};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{JC Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {100};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{JMP Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {110};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{CALL Imm}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture}
+\par\vspace{2pt}\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.40);
+\draw[thick] (0,-0.05) -- (0,0.45);
+\draw[thick] (11.4,-0.05) -- (11.4,0.45);
+\node[font=\scriptsize\ttfamily] at (5.70,0.20) {Immediate};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{INT index}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (4.67,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (8.25,0.22) {IDX};
+\draw[thick] (7.90,-0.05) -- (7.90,0.49);
+\node[font=\scriptsize\ttfamily] at (8.95,0.22) {0};
+\draw[thick] (8.60,-0.05) -- (8.60,0.49);
+\node[font=\scriptsize\ttfamily] at (9.65,0.22) {1};
+\draw[thick] (9.30,-0.05) -- (9.30,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (7.90,-0.04) {6};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (8.25,-0.04) {5};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (8.95,-0.04) {4};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (9.65,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{HWINT}\\[-2pt]{\tiny (Internal)}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {11100};
+\node[font=\scriptsize\ttfamily] at (4.67,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (8.25,0.22) {0};
+\draw[thick] (7.90,-0.05) -- (7.90,0.49);
+\node[font=\scriptsize\ttfamily] at (8.95,0.22) {1};
+\draw[thick] (8.60,-0.05) -- (8.60,0.49);
+\node[font=\scriptsize\ttfamily] at (9.65,0.22) {1};
+\draw[thick] (9.30,-0.05) -- (9.30,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {111};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (7.90,-0.04) {6};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (8.25,-0.04) {5};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (8.95,-0.04) {4};
+\node[font=\tiny\ttfamily,anchor=north,inner sep=1pt] at (9.65,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{RET}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {01100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {000};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\makecell{\texttt{RTI}} &
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[bitbg] (0,0) rectangle (11.4,0.44);
+\node[font=\scriptsize\ttfamily] at (0.72,0.22) {01100};
+\node[font=\scriptsize\ttfamily] at (5.72,0.22) {Unused (0)};
+\draw[thick] (1.45,-0.05) -- (1.45,0.49);
+\node[font=\scriptsize\ttfamily] at (10.70,0.22) {010};
+\draw[thick] (10.00,-0.05) -- (10.00,0.49);
+\draw[thick] (0,-0.05) -- (0,0.49);
+\draw[thick] (11.4,-0.05) -- (11.4,0.49);
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (0,-0.04) {31};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (1.45,-0.04) {27};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (1.45,-0.04) {26};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (10.00,-0.04) {3};
+\node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
+\node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
+\end{tikzpicture} \\ \hline
+\end{longtable}}
+
+% ---------------- Pipeline Register Details ----------------
+\clearpage
+\section{Pipeline Register Details}
+
+\begin{multicols}{2}\small\raggedcolumns
+\textbf{\texttt{PC\_F2} + \texttt{f2 Flush FF} (\texttt{F1 $\rightarrow$ F2}):}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item PC\_F2 = 12 bits
+    \item F2\_Flush = 1 bit
+    \item Total = 13 bits
+\end{itemize}
+
+\textbf{\texttt{IF/ID} Register:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item Instruction = 32 bits
+    \item PC = 12 bits
+    \item Total = 44 bits
+\end{itemize}
+
+\textbf{\texttt{ID/EX1} Register:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item WB = 2 bits \textit{(Control Signals)}
+    \item M = 7 bits \textit{(Control Signals)}
+    \item EX2 = 1 bit \textit{(Control Signals)}
+    \item EX1 = 7 bits \textit{(Control Signals)}
+    \item PC = 12 bits
+    \item ReadData1 = 32 bits
+    \item ReadData2 = 32 bits
+    \item Immediate (imm32) = 32 bits
+    \item Rsrc1 (A) = 3 bits
+    \item Rsrc2 (B) = 3 bits
+    \item Rdst (D) = 3 bits
+    \item Funct = 3 bits
+    \item HWINT = 1 bit \textit{(Control Signals)}
+    \item Total = 138 bits
+\end{itemize}
+
+\columnbreak
+
+\textbf{\texttt{EX1/EX2} Register:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item WB = 2 bits \textit{(Control Signals)}
+    \item M = 7 bits \textit{(Control Signals)}
+    \item EX2 = 1 bit \textit{(Control Signals)}
+    \item PC = 12 bits
+    \item CalculatedValue (ALUResult) = 32 bits
+    \item ReadData1(Forwarded) = 12 bits
+    \item ReadData2(Forwarded) = 32 bits
+    \item Immediate/Offset = 12 bits
+    \item WriteAddr (D) = 3 bits
+    \item Funct = 3 bits
+    \item HWINT = 1 bit \textit{(Control Signals)}
+    \item Total = 117 bits
+\end{itemize}
+
+\textbf{\texttt{EX2/MEM} Register:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item WB = 3 bits \textit{(Control Signals)}
+    \item M = 7 bits \textit{(Control Signals)}
+    \item PC = 12 bits
+    \item CalculatedValue (ALUResult) = 32 bits
+    \item CalculatedAddress = 12 bits
+    \item StoreData (ReadData2 Fwd) = 32 bits
+    \item CCR/Flags = 3 bits
+    \item WriteAddr (D) = 3 bits
+    \item FUNC[0] = 1 bit
+    \item HWINT = 1 bit \textit{(Control Signals)}
+    \item Total = 106 bits
+\end{itemize}
+
+\textbf{\texttt{MEM/WB} Register:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item WB = 3 bits \textit{(Control Signals)}
+    \item MemOP = 1 bit \textit{(Control Signals)}
+    \item RET/RTI = 1 bit \textit{(Control Signals)}
+    \item ALUResult (CalculatedValue) = 32 bits
+    \item WriteAddr (D) = 3 bits
+    \item Total = 40 bits \textit{(reads M10K \texttt{Mem.ReadData})}
+\end{itemize}
+
+\textbf{Standalone Architectural \& FSM Registers:}
+\begin{itemize}\setlength{\itemsep}{0.5pt}\setlength{\parskip}{0pt}\setlength{\topsep}{2pt}
+    \item PC = 12 bits
+    \item SP = 12 bits
+    \item CCR = 3 bits
+    \item HWINT PENDING FF = 1 bit
+    \item HLT FSM = 1 bit
+    \item RST\_FSM = 2 bits
+    \item Total = 31 bits
+\end{itemize}
+\end{multicols}
+
+\medskip
+\noindent\textbf{Total Flip-Flop Summary (Excl.\ \texttt{RegFile} \& M10K \texttt{Mem}):} Inter-Stage Total = \textbf{458 bits} $\;\cdot\;$ Processor Total = \textbf{489 bits}.
+
+% ---------------- Pipeline Hazards ----------------
+\clearpage
+\section{Pipeline Hazards}
+
+\subsection{Static Branch Prediction}
+\begin{itemize}
+    \item Static branch prediction is not taken (\texttt{JZ}, \texttt{JN}, \texttt{JC})
+\end{itemize}
+
+\subsection{Hazards}
+{\small\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\textwidth}{|>{\raggedright\arraybackslash}p{0.29\textwidth}|X|}
+\hline
+\rowcolor{navy}\color{white}\textbf{Hazard Type} & \color{white}\textbf{Solution} \\
+\hline
+\rowcolor{white}ALU \& \texttt{IN} Data Hazard (RAW) & Forward EX1, EX2, and Writeback results to EX1 (newest stage takes priority); execute \texttt{IN} in EX1 so input data forwards immediately. \\
+\hline
+\rowcolor{lg}\texttt{OUT} Port Data Forwarding & Execute \texttt{OUT} in EX1 taking its operand after the forwarding multiplexer so updated register values print with zero stalls. \\
+\hline
+\rowcolor{white}Load-Use Stall (\texttt{LDD}/\texttt{POP}) & Stall Fetch and Decode (inserting \texttt{NOP}s into EX1) for 1--3 cycles until \texttt{LDD}/\texttt{POP} reaches Writeback and memory data is valid for forwarding. \\
+\hline
+\rowcolor{lg}Register File Same-Cycle Write/Read & Write to the Register File during the first half of the clock cycle (falling edge) and read during the second half so Decode latches updated values cleanly. \\
+\hline
+\rowcolor{white}\texttt{SWAP} Two-Register Write \& Self-Forwarding & Execute \texttt{MOV} (\texttt{Rsrc} $\rightarrow$ \texttt{Rdst}) first, then inject internal \texttt{MOVS} (\texttt{Rdst} $\rightarrow$ \texttt{Rsrc}) into Decode while blocking EX1 forwarding from its \texttt{MOV} partner (keeping older forwarding). \\
+\hline
+\rowcolor{lg}Condition Flag (\texttt{CCR}) Hazards & Update flags in EX1 with per-instruction enables (\texttt{SETC} sets Carry only); read flags directly in EX2, clear only the tested flag on taken branches, and restore flags on \texttt{RTI}. \\
+\hline
+\rowcolor{white}Von-Neumann Memory Collision & Prioritize Memory-stage accesses on the shared RAM, freeze \texttt{PC}, flush the next-cycle data word from Decode, and pause 2-word/interrupt fetches by 1 cycle. \\
+\hline
+\rowcolor{lg}32-Bit Immediate \& Vector Isolation & Demultiplex Word~2 (or interrupt vector) straight onto the immediate bus while injecting \texttt{NOP} into Decode so data is never executed or misread as an interrupt; stall 1 cycle on collision. \\
+\hline
+\rowcolor{white}Unconditional \texttt{JMP}, \texttt{CALL}, \texttt{INT}, \texttt{HWINT} & Resolve targets early in Decode (after demultiplexing Word~2 or fetching the interrupt vector), redirect \texttt{PC}, . \\
+\hline
+\rowcolor{lg}Conditional Branch \& Jump/\texttt{HLT} Priority & Predict \texttt{JZ}/\texttt{JN}/\texttt{JC} not taken and resolve in EX2; if taken, override younger Decode jumps or \texttt{HLT}, clear the tested flag, and flush the 3 younger stages. \\
+\hline
+\rowcolor{white}Subroutine \& Interrupt Return (\texttt{RET}/\texttt{RTI}) & Inject \texttt{NOP}s into Decode while \texttt{RET}/\texttt{RTI} is in flight until Writeback pops the return address to \texttt{PC} (and restores flags for \texttt{RTI}). \\
+\hline
+\rowcolor{lg}Asynchronous Hardware Interrupt (\texttt{HWINT}) & Latch external interrupt pulses until a clean Decode boundary; keep pending and auto-retry if a younger branch flushes it before Memory stack push commits. \\
+\hline
+\rowcolor{white}\texttt{HLT} Instruction & Freeze Fetch and Decode on \texttt{HLT}, ignore pending hardware interrupts, and let older in-flight instructions drain cleanly until reset. \\
+\hline
+\rowcolor{lg}Synchronous Memory Reset (\texttt{PC <= M[0]}) & Hold internal reset active across two rising clock edges via a 3-state reset controller so synchronous memory first reads \texttt{M[0]} and \texttt{PC} then latches it cleanly. \\
+\hline
+\end{tabularx}}
+
+
+% ---------------- Control Signals (Landscape) ----------------
+\clearpage
+\begin{landscape}
+\vspace*{\fill}
+\begin{center}
+\tiny
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{1.18}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{|l|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|c|}
+\hline
+\rowcolor{navy}\color{white}\textbf{Instruction} & \multicolumn{3}{c|}{\color{white}\textbf{Inputs}} & \multicolumn{24}{c|}{\color{white}\textbf{Control Signals}} \\
+\hline
+\rowcolor{subteal}\color{white}\textbf{/} & \color{white}\textbf{Op} & \color{white}\textbf{INT} & \color{white}\textbf{FUNC} & \color{white}\textbf{Imm32} & \color{white}\textbf{SWP} & \color{white}\textbf{J/C} & \color{white}\textbf{HLT} & \color{white}\textbf{RdA} & \color{white}\textbf{RdB} & \color{white}\textbf{ALUSrc} & \color{white}\textbf{InOp} & \color{white}\textbf{OutOp} & \color{white}\textbf{MOVS} & \color{white}\textbf{FlgW} & \color{white}\textbf{CryW} & \color{white}\textbf{SETC} & \color{white}\textbf{CndJ} & \color{white}\textbf{MemR} & \color{white}\textbf{MemW} & \color{white}\textbf{MemOP} & \color{white}\textbf{StkOp} & \color{white}\textbf{RET} & \color{white}\textbf{CALL} & \color{white}\textbf{INTs} & \color{white}\textbf{RegW} & \color{white}\textbf{M2R} & \color{white}\textbf{RTI} \\
+\hline
+\rowcolor{white}\texttt{NOP} & \texttt{00000} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{HLT} & \texttt{00000} & 0 & \texttt{001} & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{SETC} & \texttt{00000} & 0 & \texttt{010} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{NOT Rdst} & \texttt{00100} & 0 & \texttt{101} & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{INC Rdst} & \texttt{00100} & 0 & \texttt{010} & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{OUT Rsrc} & \texttt{00001} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{IN Rdst} & \texttt{00001} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{MOV Rsrc, Rdst} & \texttt{00100} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{SWAP Rsrc, Rdst} & \texttt{00110} & 0 & \texttt{111} & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{CMP Rsrc1, Rsrc2} & \texttt{00101} & 0 & \texttt{001} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{ADD Rdst, Rsrc1, Rsrc2} & \texttt{00100} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{SUB Rdst, Rsrc1, Rsrc2} & \texttt{00100} & 0 & \texttt{001} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{AND Rdst, Rsrc1, Rsrc2} & \texttt{00100} & 0 & \texttt{100} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{IADD Rdst, Rsrc, Imm} & \texttt{10100} & 0 & \texttt{000} & 1 & 0 & 0 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{SHL Rdst, Imm} & \texttt{10100} & 0 & \texttt{011} & 1 & 0 & 0 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{SHR Rdst, Imm} & \texttt{10100} & 0 & \texttt{110} & 1 & 0 & 0 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{LDM Rdst, Imm} & \texttt{10100} & 0 & \texttt{111} & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{LDD Rdst, Off(Rsrc)} & \texttt{11000} & 0 & \texttt{000} & 1 & 0 & 0 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 \\ \hline
+\rowcolor{white}\texttt{STD Rsrc1, Off(Rsrc2)} & \texttt{11000} & 0 & \texttt{001} & 1 & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{PUSH Rsrc} & \texttt{01000} & 0 & \texttt{001} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{POP Rdst} & \texttt{01000} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 0 & 0 & 0 & 1 & 1 & 0 \\ \hline
+\rowcolor{ice}\texttt{JZ Imm} & \texttt{11100} & 0 & \texttt{000} & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{JN Imm} & \texttt{11100} & 0 & \texttt{010} & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{JC Imm} & \texttt{11100} & 0 & \texttt{100} & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{JMP Imm} & \texttt{11100} & 0 & \texttt{110} & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{CALL Imm} & \texttt{11100} & 0 & \texttt{111} & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 1 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{INT index} & \texttt{11100} & 1 & \texttt{111} & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 0 & 1 & 0 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{RET} & \texttt{01100} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 & 0 & 0 & 0 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{RTI} & \texttt{01100} & 0 & \texttt{010} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 & 0 & 0 & 0 & 0 & 1 \\ \hline
+\rowcolor{ice}\texttt{MOVS Rsrc, Rdst (Int.)} & \texttt{00111} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{white}\texttt{HWINT (Int.)} & \texttt{11100} & 1 & \texttt{111} & 1 & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 1 & 0 & 0 & 1 & 0 & 0 & 0 \\ \hline
+\end{tabular}}
+\end{center}
+\vspace*{\fill}
+\end{landscape}
+
+% ---------------- Architecture Diagram (Landscape) ----------------
+\clearpage
+
+\end{document}

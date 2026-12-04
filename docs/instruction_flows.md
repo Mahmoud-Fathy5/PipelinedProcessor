@@ -232,7 +232,7 @@ sequenceDiagram
     participant WB as MEM_WB and PC and CCR
 
     Note over F2,PIPE: While RET or RTI travels from IF_ID through EX2_MEM
-    PIPE->>F2: RET_RTI_in_pipe = 1 → Mux(Z-82) flushes fetches to NOP and blocks Inject HWINT
+    PIPE->>F2: RET_RTI_in_pipe = 1 → Mux(Z-82) flushes fetches to NOP
     PIPE->>PIPE: MEM stage (StackOp=1, FUNC bit 0 is 0) → Addr=SP+1, SP ← SP+1, MemRead=1
     WB->>WB: WB (MEM_WB.RET = 1) → Redirect_Active=1 → PC(11-0) ← M(SP+1)(11-0), F2_Flush ← 1
     WB->>WB: If RTI (MEM_WB.RTI = 1) → MUX(-477) restores CCR(2-0) ← Mem.ReadData(31-29)

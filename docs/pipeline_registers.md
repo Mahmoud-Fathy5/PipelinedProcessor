@@ -11,14 +11,14 @@
 |---|---|---:|---|---|---|
 | `PC` | Fetch (`F1`) | **12 / 32** (`12` used) | `PC_EN = HLT_PC_EN AND (NOT MemoryOP OR Redirect_Active OR Refetch)` | Sync load `M[0]` via `MUX[wZ-274]` under `RST_eff = 1` (no async clear) | — |
 | `PC_F2` + `f2 Flush FF` | `F1` → `F2` | **13 / 33** (`12+1`) | `PC_F2 Enable = NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | `PC_F2 <= 0`; `f2 Flush FF <= 1` (`RST_eff` preset) | `f2 Flush FF.D = Redirect_Active OR Refetch` |
-| `IF/ID` | `F2` → `Decode` | **45 / 65** (`45+0`) | `IF/ID_EN = HLT_EN AND NOT Stall_ID` | Clears to `0` (`NOP`) on `RST_eff` | `Mux[Z-82]` (`Flush_IF_ID`) before input; `Flush` port on `RST_eff` |
+| `IF/ID` | `F2` → `Decode` | **44 / 64** (`44+0`) | `IF/ID_EN = HLT_EN AND NOT Stall_ID` | Clears to `0` (`NOP`) on `RST_eff` | `Mux[Z-82]` (`Flush_IF_ID`) before input; `Flush` port on `RST_eff` |
 | `ID/EX1` | `Decode` → `EX1` | **138 / 158** (`121+17`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[mi-3]` zeroes `WB`, `M`, `EX2`, `EX1` on `Flush_ID_EX1` |
 | `EX1/EX2` | `EX1` → `EX2` | **117 / 177** (`107+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[qz-3]` zeroes `WB`, `M`, `EX2` on `Flush_EX1_EX2` |
 | `EX2/MEM` | `EX2` → `MEM` | **106 / 146** (`96+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-196]` zeroes `WB`, `M` on `RST_eff` only |
 | `MEM/WB` | `MEM` → `WB` | **40 / 40** (`35+5`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-205]` zeroes `WB` on `RST_eff` only (`MemOP`/`RET` cleared on `RST_eff`) |
 | `SP` / `CCR REG` | `MEM` / `EX1`–`EX2` | **15 / 35** (`12+3`) | `StackOp` (`SP`); `Z_EN/N_EN/C_EN` (`CCR`) | `SP <= 4095` (`0xFFF`); `CCR <= "000"` on `RST_eff` | — |
-| **Inter-Stage Total** | `PC_F2..MEM/WB` | **459 / 619 bits** (`416+43` / `576+43`) | — | Trimming `PC` (5×), `CalculatedAddress` (1×), `EX1/EX2.ReadData1` (1×), & `EX1/EX2.imm` (1×) to 12 bits saves **160 FFs** | — |
-| **All Sequential State** | + `PC`, `SP`, `CCR`, FSMs (`4b`) | **490 / 690 bits** (`447+43` / `647+43`) | — | Total savings **200 FFs** (`160` inter-stage + `40` `PC`/`SP`); optional `-15` FFs (`444` / `475`) by dropping `IF/ID[17:6]` & deriving `MemoryOP` in MEM | — |
+| **Inter-Stage Total** | `PC_F2..MEM/WB` | **458 / 618 bits** (`415+43` / `575+43`) | — | Trimming `PC` (5×), `CalculatedAddress` (1×), `EX1/EX2.ReadData1` (1×), & `EX1/EX2.imm` (1×) to 12 bits saves **160 FFs** | — |
+| **All Sequential State** | + `PC`, `SP`, `CCR`, FSMs (`4b`) | **489 / 689 bits** (`446+43` / `646+43`) | — | Total savings **200 FFs** (`160` inter-stage + `40` `PC`/`SP`); optional `-15` FFs (`443` / `474`) by dropping `IF/ID[17:6]` & deriving `MemoryOP` in MEM | — |
 
 ---
 
@@ -38,11 +38,10 @@
 
 | Field | Diagram Cell | Width | Source | Destination |
 |---|---|---:|---|---|
-| `Instruction[31:0]` | `qv__veDKTfGp8dJQvZ_T-1` | 32 | `Mux[Z-82]` via `JUNC(-370)` | `CU` (`[31:27]`, `[3]`, `[2:0]`), `RegFile` (`A[26:24]`, `B[23:21]`), `ID/EX1` (`D[20:18]`, `A`, `B`, `Func[2:0]`), `INT UNIT` (`[5:3]`), `MOVS` builder (`[23:18]`), `HAZERD DETECTION UNIT` (`A`, `B`) |
+| `Instruction[31:0]` | `qv__veDKTfGp8dJQvZ_T-1` | 32 | `Mux[Z-82]` via `JUNC(-370)` | `CU` (`[31:27]`, `[3]`, `[2:0]`), `RegFile` (`A[26:24]`, `B[23:21]`), `ID/EX1` (`D[20:18]`, `A`, `B`, `Func[2:0]`), `INT UNIT` (`[5:3]`), `MOVS` builder (`[23:18]`), `HAZERD DETECTION UNIT` (`A`, `B`), Decode `HWINT` (`[4] AND [3]`) |
 | `PC` | `pxEL5e6bgHbEdCMaS-wZ-48` | 32 (12 used) | `PC_F2` (`SDd_2b52jzO62SN0eETA-12`) | `ID/EX1.PC` |
-| `HWINT` | `pxEL5e6bgHbEdCMaS-wZ-411` | 1 | `INT UNIT.IS_HWINT?` (`wZ-413`) | `HWINT OR` (`wZ-441`), `ID/EX1.HWINT` *(equals `Instruction[4]` when `INT=1`)* |
 
-- **Total Bits:** **45 bits** (`Instruction` 32 + `PC` 12 + `HWINT` 1) with 12-bit `PC`; **65 bits** (`32 + 32 + 1`) if `PC` is kept 32 bits. *(44 / 64 bits if `HWINT` is read directly from `Instruction[4]` with `INT = 1` in Decode.)*
+- **Total Bits:** **44 bits** (`Instruction` 32 + `PC` 12) with 12-bit `PC`; **64 bits** (`32 + 32`) if `PC` is kept 32 bits. *(No `IF/ID.HWINT` FF: Decode derives `HWINT = IF/ID.Instruction[4] AND IF/ID.Instruction[3]` after `Mux[Z-82]` and `MUX[-103]`, feeding `ID/EX1.HWINT` and `HWINT OR` so flushed/swapped cycles never carry a ghost `HWINT = 1`.)*
 - **Enable:** `IF/ID_EN = HLT_EN AND NOT Stall_ID` (`AND[gvyOLyOixpWHGuaWryZw-143]`).
 
 ---
@@ -61,7 +60,7 @@
 | `B` | `z4J_QuQJXCrvvxr64mZC-4` | 3 | `IF/ID.Inst[23:21]` (`Yym-27`) | `FORWARDING UNIT.B` (`Yym-33`) |
 | `WriteAddress` (`D`) | `z4J_QuQJXCrvvxr64mZC-4` | 3 | `IF/ID.Inst[20:18]` (`OOd-14`) | `HAZERD DETECTION UNIT`, `EX1/EX2.WriteAddress` |
 | `Func[2:0]` | `z4J_QuQJXCrvvxr64mZC-4` | 3 | `IF/ID.Inst[2:0]` (`EDb-77`) | `ALU` (`EDb-75`), `EX1/EX2.Func[2:0]` |
-| `HWINT` | `pxEL5e6bgHbEdCMaS-wZ-416` | 1 | `IF/ID.HWINT` (`wZ-414`) | `HWINT OR` (`wZ-449`), `EX1/EX2.HWINT` |
+| `HWINT` | `pxEL5e6bgHbEdCMaS-wZ-416` | 1 | `IF/ID.Instruction[4] AND IF/ID.Instruction[3]` | `HWINT OR` (`wZ-449`), `EX1/EX2.HWINT` |
 
 ### Control Groups (Flushed to `0` by `MUX[mi-3]` on `Flush_ID_EX1`)
 
@@ -165,7 +164,7 @@
 | `HWINT PENDING FF` | `pxEL5e6bgHbEdCMaS-wZ-396` | **1** | `0` | Cleared by `EX2/MEM.HWINT` (`REST`) or `RST_eff` |
 | `HLT FSM` | `pxEL5e6bgHbEdCMaS-wZ-290` | **1** | `0` (`RUNNING`) | 2 states (`RUNNING`, `HALTED`) |
 | `RST_FSM` | `AJkUFUV-pGmjdCgnBkmP-222` | **2** | `Wait_M0` (async `reset`) | 3 states (`Wait_M0`, `Load_PC`, `RUN`) |
-| **Standalone Subtotal** | — | **31 / 71** (`12+12+3+1+1+2`) | — | Combined with **459 / 619** inter-stage bits = **490 / 690 total FFs** (excl. `RegFile` & `Mem`; zero-extend `[11:0]` `PC` cleanly with `'0'`, never sign-extend) |
+| **Standalone Subtotal** | — | **31 / 71** (`12+12+3+1+1+2`) | — | Combined with **458 / 618** inter-stage bits = **489 / 689 total FFs** (excl. `RegFile` & `Mem`; zero-extend `[11:0]` `PC` cleanly with `'0'`, never sign-extend) |
 
 ---
 
@@ -179,8 +178,7 @@
 **`IF/ID` Register (`F2` → `Decode`):**
 - `Instruction` = 32 bits
 - `PC` = 12 bits *(32 bits untrimmed)*
-- `HWINT` = 1 bit *(Interrupt tag)*
-- **Total = 45 bits** *(65 bits untrimmed)*
+- **Total = 44 bits** *(64 bits untrimmed)*
 
 **`ID/EX1` Register (`Decode` → `EX1`):**
 - `WB` = 2 bits *(Control Signals: `RegWrite`, `MemToReg`)*
@@ -247,13 +245,13 @@
 | Register Group | Data / Metadata | Control Signals | Total Bits (12b Addr) | Total Bits (32b Full PC) |
 |---|---:|---:|---:|---:|
 | `PC_F2` + `f2 Flush FF` | 12 / 32 | 1 | **13** | **33** |
-| `IF/ID` | 45 / 65 | 0 | **45** | **65** |
+| `IF/ID` | 44 / 64 | 0 | **44** | **64** |
 | `ID/EX1` | 121 / 141 | 17 | **138** | **158** |
 | `EX1/EX2` | 107 / 167 | 10 | **117** | **177** |
 | `EX2/MEM` | 96 / 136 | 10 | **106** | **146** |
 | `MEM/WB` | 35 / 35 | 5 | **40** | **40** |
-| **Inter-Stage Total (`PC_F2..MEM/WB`)** | **416 / 576** | **43** | **459** | **619** |
+| **Inter-Stage Total (`PC_F2..MEM/WB`)** | **415 / 575** | **43** | **458** | **618** |
 | Standalone (`PC`, `SP`, `CCR`, `HWINT FF`, `HLT`, `RST_FSM`) | 31 / 71 | 0 | **31** | **71** |
-| **All Processor FFs (Excl. `RegFile` & `Mem`)** | **447 / 647** | **43** | **490** | **690** |
+| **All Processor FFs (Excl. `RegFile` & `Mem`)** | **446 / 646** | **43** | **489** | **689** |
 
-> **VHDL Implementation Notes (`src/`):** Diagram [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`17`/`10`/`10`/`5` bits), and optionally trims `15` more FFs (**`444` / `475`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).
+> **VHDL Implementation Notes (`src/`):** Diagram [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`17`/`10`/`10`/`5` bits), and optionally trims `15` more FFs (**`443` / `474`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).

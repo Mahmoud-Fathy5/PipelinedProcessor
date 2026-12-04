@@ -22,12 +22,11 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 | `Instruction[5:3]` (`F2_Inst[5:3]`) | `JUNC(-370)` (after `Mux[Z-82]`, before `IF/ID`) | `pxEL5e6bgHbEdCMaS-wZ-354` | `{IDX, HW, INT}` bits of the word entering `IF/ID` |
 | `IF/ID Instruction[5:3]` | `IF/ID` bus (`SDd_2b52jzO62SN0eETA-20`) | `qfSZg633nGm4mspZ3mM2-16` | `{IDX, HW, INT}` bits of the instruction stalled in `IF/ID` (for `MemoryOP` retry) |
 | `Pending Flag` | `HWINT PENDING FF` (set by external `HW INT`) | `pxEL5e6bgHbEdCMaS-wZ-409` | Latched hardware interrupt request waiting for injection |
-| `HWINT EXIST` | `HWINT OR` (`IF/ID \| ID/EX1 \| EX1/EX2 \| EX2/MEM`) | `dnMsYRYyRQ59XWa9A5S4-5` | `1` while an injected `HWINT` is already active in the pipeline |
+| `HWINT EXIST` | `HWINT OR` (Decode `IF/ID.Inst[4]&[3]` \| `ID/EX1` \| `EX1/EX2` \| `EX2/MEM`) | `dnMsYRYyRQ59XWa9A5S4-5` | `1` while an injected `HWINT` is already active in the pipeline |
 | `EX2/MEM HWINT` | `JUNC(-462)` (`EX2/MEM.HWINT`) | `pxEL5e6bgHbEdCMaS-wZ-427` | `1` when `HWINT` reaches the MEM stage and commits its stack push |
 | `F2 Invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-26`) | `qfSZg633nGm4mspZ3mM2-19` | `MEM/WB.MemOP OR F2_Flush`; `1` when `Mem.ReadData` is not a valid instruction/vector |
 | `Imm32 And not F2invalid` | `CU` (`qfSZg633nGm4mspZ3mM2-23`) | `qfSZg633nGm4mspZ3mM2-26` | `op4 AND NOT F2_invalid`; `1` when `F2` currently carries Word 2 of an instruction in `IF/ID` |
 | `HALTED` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-46`) | `AJkUFUV-pGmjdCgnBkmP-42` | `1` when CPU is halted (blocks `Inject HWINT` until `RST_eff`) |
-| `RET/RTI_in_pipe` | `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-90`) | `AJkUFUV-pGmjdCgnBkmP-106` | `1` while `RET`/`RTI` is draining in `IF/ID..EX2/MEM` (blocks `Inject HWINT` until `PC` returns) |
 
 ### Outputs
 
@@ -37,7 +36,6 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 | `REST` | `HWINT PENDING FF` | `pxEL5e6bgHbEdCMaS-wZ-424` | Clears `HWINT PENDING FF` when `EX2/MEM.HWINT = 1` (or `RST_eff`) |
 | `ISINT?` | `MUX[-359]` (F1 `Mem.Address`) | `pxEL5e6bgHbEdCMaS-wZ-363` | Selects vector index instead of `PC` |
 | `INT INDEX` | `MUX[-359]` (F1 `Mem.Address`) | `pxEL5e6bgHbEdCMaS-wZ-364` | 2-bit vector address (`01` = 1, `10` = 2, `11` = 3) |
-| `IS_HWINT?` | `IF/ID.HWINT` | `pxEL5e6bgHbEdCMaS-wZ-413` | Marks injected `HWINT` inside `IF/ID` (propagated to `ID/EX1 → EX1/EX2 → EX2/MEM`) |
 
 ---
 
@@ -56,12 +54,10 @@ flowchart LR
     F2INV["F2 Invalid"] --> INTU
     IMM["Imm32 And not F2invalid"] --> INTU
     HLT["HLT FSM HALTED"] --> INTU
-    RET["RET/RTI OR (RET_RTI_in_pipe)"] --> INTU
 
     INTU -->|Inject HWINT| M399["MUX -399 (0xE000001F vs DEMUX)"]
     INTU -->|REST on EX2_MEM HWINT| FF
     INTU -->|ISINT and INT_INDEX| M359["MUX -359 (Vector vs PC in F1)"]
-    INTU -->|IS_HWINT| IFID["IF/ID.HWINT"]
 ```
 
 ### Normal `INT` / `HWINT` Flow vs. `MemoryOP` Collision Retry
@@ -94,12 +90,12 @@ sequenceDiagram
 
 1. **Hardware interrupt injection (`Inject HWINT`):**
    ```text
-   Inject_HWINT = Pending_Flag AND NOT HWINT_EXIST AND NOT F2_invalid AND NOT Imm32_valid AND NOT HALTED AND NOT RET/RTI_in_pipe
+   Inject_HWINT = Pending_Flag AND NOT HWINT_EXIST AND NOT F2_invalid AND NOT Imm32_valid AND NOT HALTED
    ```
    - `NOT F2_invalid`: ensures `Mux[Z-82]` will not squash the injected `HWINT` into a `NOP`, and `PC_F2` holds a real fetched instruction address.
    - `NOT Imm32_valid` (`Imm32 And not F2invalid = 0`): prevents `HWINT` from replacing Word 2 of an instruction currently in `IF/ID`.
    - `NOT HALTED`: keeps `HLT` frozen until `RST`.
-   - `NOT RET/RTI_in_pipe`: waits until an in-flight `RET`/`RTI` restores the caller's `PC` in `MEM/WB` so `HWINT` never saves a dead post-`RET` address.
+   - **No `IF/ID.HWINT` FF / no `RET/RTI_in_pipe` gate needed:** Decode derives `HWINT = IF/ID.Instruction[4] AND IF/ID.Instruction[3]` *after* `DEMUX[b-35]`, `MUX[-103]`, and `Mux[Z-82]`. Therefore any `RET`/`RTI`, `ConditionalJump`, or `SWAP` (`MOVS`) override clears `Instruction[4:3]` before `IF/ID`, leaving `HWINT PENDING FF = 1` to auto-retry cleanly on the next unobstructed cycle.
 
 2. **Vector lookup & collision retry (`ISINT?`, `INT INDEX`):**
    ```text
