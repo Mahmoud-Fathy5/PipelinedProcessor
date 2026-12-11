@@ -194,6 +194,7 @@ The FUNC field is sent to the ALU as its operation select.
 | `110` | A >> B | yes | no | SHR |
 | `111` | pass B | no | no | MOV, SWAP, MOVS, LDM, IN |
 
+- **Flag edge cases (`src/alu.vhd`):** `Z` = result is all zeros, `N` = `result[31]`. For `SUB`/`CMP`, `C` is the raw adder carry-out of `A + ~B + 1` (`C = 1` means **no borrow**, i.e. `A >= B` unsigned; `A - B` with `A < B` gives `C = 0`). `INC` of `0xFFFFFFFF` gives `Z = 1, C = 1`. `SHL` takes the amount from `B[4:0]`; `C` is the last bit shifted out, and a shift by `0` gives `C = 0` and the value unchanged. `SHR` is logical, and the ALU drives `C = 0` whenever `FUNC[2] = 1` (the control unit never writes it). `PASS B` reports `Z`/`N` of `B` but the control unit does not write them. **Confirm the `SUB`/`CMP` carry polarity with the TA.**
 - **C update enable = `~FUNC[2]`**, and **Z/N update enable = `FUNC != 111`**. The flag-write logic is therefore 2 gates and needs no per-instruction table.
 - `PASS B` makes MOV, MOVS, LDM and IN the same ALU operation (B is a register for MOV/MOVS, the immediate for LDM, or `IN.PORT` for IN), and none of them touches the flags.
 - CMP has FUNC = SUB; the opcode (`00101`) only turns off register write-back.
