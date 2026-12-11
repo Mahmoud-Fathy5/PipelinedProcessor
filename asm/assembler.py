@@ -760,22 +760,21 @@ def format_mem(memory: Dict[int, int], depth: Optional[int] = None) -> str:
 def format_hex(memory: Dict[int, int], depth: Optional[int] = None) -> str:
     """Format memory image as 32-bit word Intel HEX (`.hex`).
 
-    NOTE: record addresses are *word* addresses (0, 1, 2, ...), not the
-    conventional Intel HEX byte addresses.  Standard Intel HEX tools/loaders
-    expecting byte-addressed records may interpret this output differently;
-    use a word-address-aware loader for this format.
+    Record addresses are *byte* addresses (word address * 4, since each
+    word is 4 bytes); internal memory addresses remain word addresses.
     """
     words = build_dense_image(memory, depth=depth)
     lines: List[str] = []
     for addr, word in enumerate(words):
+        byte_addr = addr * 4
         b0 = (word >> 24) & 0xFF
         b1 = (word >> 16) & 0xFF
         b2 = (word >> 8) & 0xFF
         b3 = word & 0xFF
         rec_bytes = [
             0x04,
-            (addr >> 8) & 0xFF,
-            addr & 0xFF,
+            (byte_addr >> 8) & 0xFF,
+            byte_addr & 0xFF,
             0x00,
             b0,
             b1,
@@ -783,7 +782,7 @@ def format_hex(memory: Dict[int, int], depth: Optional[int] = None) -> str:
             b3,
         ]
         checksum = (-sum(rec_bytes)) & 0xFF
-        lines.append(f":04{addr:04X}00{word:08X}{checksum:02X}")
+        lines.append(f":04{byte_addr:04X}00{word:08X}{checksum:02X}")
     lines.append(":00000001FF")
     return "\n".join(lines) + "\n"
 

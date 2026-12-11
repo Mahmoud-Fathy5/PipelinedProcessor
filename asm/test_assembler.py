@@ -351,8 +351,17 @@ class TestOutputFormatsAndCLI(unittest.TestCase):
             self.assertTrue(rec.startswith(":04"))
             raw_bytes = bytes.fromhex(rec[1:])
             self.assertEqual(sum(raw_bytes) & 0xFF, 0)
-        # Check address 0x0010 word = 214C0000
-        self.assertTrue(lines[0x10].startswith(":04001000214C0000"))
+        # Check word address 0x10 (byte address 0x40) word = 214C0000
+        self.assertTrue(lines[0x10].startswith(":04004000214C0000"))
+
+    def test_format_hex_byte_addresses_consecutive_words(self) -> None:
+        mem, _ = assembler.assemble_source("NOP\nHLT\nSETC\n")
+        lines = assembler.format_hex(mem).strip().splitlines()
+        self.assertEqual(
+            [rec[3:7] for rec in lines[:-1]], ["0000", "0004", "0008"]
+        )
+        for rec in lines[:-1]:
+            self.assertEqual(sum(bytes.fromhex(rec[1:])) & 0xFF, 0)
 
     def test_format_mif(self) -> None:
         mem, _ = assembler.assemble_source(self.SAMPLE_ASM)

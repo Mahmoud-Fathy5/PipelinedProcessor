@@ -77,7 +77,7 @@ The assembler is ISA-compatible with the project documentation/RTL contract:
 - Input: `.asm` text.
 - Output:
   - `.mem` (default): one 8-hex-digit 32-bit word per line, dense image from address 0 to highest emitted address.
-  - `.hex`: Intel HEX (one 32-bit word per data record, EOF record included). **The address field contains word addresses (0, 1, 2, ...), not conventional Intel HEX byte addresses. Standard Intel HEX tools/loaders expecting byte-addressed records may interpret this output differently; use a word-address-aware loader for this format.** The address convention is intentional and must not be changed silently.
+  - `.hex`: Intel HEX (one 32-bit word per data record, EOF record included). **Intel HEX uses byte addresses (word address × 4, i.e. 0, 4, 8, ...), while the assembler's internal memory addresses remain word addresses.**
   - `.mif`: Altera/Quartus MIF (`DEPTH=4096`, `WIDTH=32`, HEX address/data radix).
 
 ## CLI
