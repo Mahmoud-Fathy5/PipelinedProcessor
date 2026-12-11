@@ -29,7 +29,9 @@ Word 2 (for 2-word instructions where opcode[4] == 1 and INT == 0):
 Labels are case-sensitive: ``Loop`` and ``loop`` are different symbols and a
 reference must match the definition's case exactly. ``.org`` accepts numeric
 operands only, must appear on its own line (no label on the same line), and
-memory offsets (LDD/STD) accept -2048..4095.
+memory offsets (LDD/STD) accept -2048..4095. A label may be defined
+one-past-end at 4096 after filling ``M[4095]``; nothing may be emitted there
+and branch targets remain 0..4095.
 """
 
 from __future__ import annotations
@@ -58,6 +60,14 @@ REGISTER_MAP: Dict[str, int] = {f"R{i}": i for i in range(8)}
 _LABEL_DEF_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*:(.*)$")
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _MEM_OPERAND_RE = re.compile(r"^([^\s()]+)\s*\(\s*([A-Za-z0-9_]+)\s*\)$")
+# Integer literals: an optional single sign followed by ASCII decimal digits,
+# 0x-hex digits, or 0b-binary digits. This rejects signs after the 0x/0b
+# prefix (``0x-5``), underscores (``0x1_0``), whitespace inside the token,
+# and non-ASCII digits, all of which Python's ``int()`` would otherwise accept.
+_INT_LITERAL_RE = re.compile(
+    r"^[+-]?(?:0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9]+)$"
+)
+_ASCII_DIGITS = "0123456789"
 
 
 class AssemblerError(Exception):
@@ -167,36 +177,35 @@ def strip_comment(line: str) -> str:
 
 
 def parse_int_literal(token: str, line_num: int, raw_line: str) -> int:
-    """Parse decimal, 0x-hex, or 0b-binary signed integer literal."""
-    text = token.strip()
-    if not text:
+    """Parse an ASCII decimal, 0x-hex, or 0b-binary signed integer literal.
+
+    Assembly operands are stripped by the lexer before this helper is called;
+    the token itself must contain no surrounding or internal whitespace.
+    """
+    if not token.strip():
         raise AssemblerError(line_num, "Empty numeric literal", raw_line)
+    if not _INT_LITERAL_RE.match(token):
+        raise AssemblerError(
+            line_num, f"Invalid integer literal '{token}'", raw_line
+        )
 
     sign = 1
-    body = text
+    body = token
     if body[0] in ("+", "-"):
         if body[0] == "-":
             sign = -1
         body = body[1:]
 
-    if not body:
-        raise AssemblerError(line_num, f"Invalid numeric literal '{token}'", raw_line)
-
     try:
         lower = body.lower()
         if lower.startswith("0x"):
-            if len(lower) == 2:
-                raise ValueError
             value = int(lower[2:], 16)
         elif lower.startswith("0b"):
-            if len(lower) == 2:
-                raise ValueError
             value = int(lower[2:], 2)
         else:
-            if not body.isdigit():
-                raise ValueError
             value = int(body, 10)
     except ValueError as exc:
+        # E.g. a decimal literal beyond Python's int<->str digit limit.
         raise AssemblerError(
             line_num, f"Invalid integer literal '{token}'", raw_line
         ) from exc
@@ -205,13 +214,17 @@ def parse_int_literal(token: str, line_num: int, raw_line: str) -> int:
 
 
 def is_numeric_token(token: str) -> bool:
-    """Return True if token looks like an integer literal rather than a symbol."""
+    """Return True if token looks like an integer literal rather than a symbol.
+
+    Only ASCII digits count; non-ASCII digits (which ``str.isdigit`` and
+    ``int()`` accept) are routed to label validation and rejected there.
+    """
     text = token.strip()
     if not text:
         return False
     if text[0] in ("+", "-"):
-        return len(text) > 1 and text[1].isdigit()
-    return text[0].isdigit()
+        return len(text) > 1 and text[1] in _ASCII_DIGITS
+    return text[0] in _ASCII_DIGITS
 
 
 def parse_register(token: str, line_num: int, raw_line: str) -> int:
@@ -274,9 +287,16 @@ def validate_range(
 ) -> int:
     """Ensure value lies within [min_val, max_val] with no silent truncation."""
     if value < min_val or value > max_val:
+        # Avoid formatting absurd literals (e.g. 5000 hex digits) as decimal,
+        # which can exceed Python's int-to-str digit limit and mask the
+        # AssemblerError with a bare ValueError.
+        if abs(value).bit_length() <= 1024:
+            display = str(value)
+        else:
+            display = f"<{abs(value).bit_length()}-bit integer>"
         raise AssemblerError(
             line_num,
-            f"{label} value {value} out of range [{min_val}, {max_val}]",
+            f"{label} value {display} out of range [{min_val}, {max_val}]",
             raw_line,
         )
     return value
@@ -362,6 +382,10 @@ def first_pass(lines: Sequence[str]) -> Tuple[List[ParsedItem], Dict[str, int]]:
 
     for line_num, raw_line in enumerate(lines, start=1):
         clean = strip_comment(raw_line).strip()
+        # Tolerate a UTF-8 BOM when lines come from ``assemble_lines`` /
+        # ``assemble_source`` directly (files are read with utf-8-sig).
+        if clean.startswith("\ufeff"):
+            clean = clean[1:].strip()
         if not clean:
             continue
 
@@ -387,10 +411,13 @@ def first_pass(lines: Sequence[str]) -> Tuple[List[ParsedItem], Dict[str, int]]:
                     f"Duplicate label '{label_name}' (first defined at address 0x{symbols[label_name]:03X})",
                     raw_line,
                 )
-            if pc > MAX_ADDR:
+            # A label may sit one-past-end (4096) after filling M[4095].
+            # Emitting a word or branching there is still rejected by the
+            # emission / target-range checks in Pass 1 / Pass 2.
+            if pc > MEMORY_DEPTH:
                 raise AssemblerError(
                     line_num,
-                    f"Label '{label_name}' address {pc} exceeds 4K memory [0, {MAX_ADDR}]",
+                    f"Label '{label_name}' address {pc} exceeds 4K memory [0, {MEMORY_DEPTH}]",
                     raw_line,
                 )
             symbols[label_name] = pc
@@ -584,6 +611,8 @@ def encode_instruction(
         return [encode_word1(spec.opcode, spec.func, reg_a=reg, reg_d=reg)]
 
     if form == SyntaxForm.R_B_D:
+        # MOV/SWAP order per docs/instructions.md §1.2: ``MOV Rsrc, Rdst``
+        # (and likewise SWAP) -- first operand is B/source, second is D/dest.
         _expect_operand_count(item, 2)
         reg_b = parse_register(item.operands[0], ln, raw)
         reg_d = parse_register(item.operands[1], ln, raw)
@@ -716,7 +745,11 @@ def assemble_lines(lines: Sequence[str]) -> Tuple[Dict[int, int], Dict[str, int]
 
 def assemble_source(source: str) -> Tuple[Dict[int, int], Dict[str, int]]:
     """Assemble full source text into `(memory_map, symbols)`."""
-    return assemble_lines(source.splitlines())
+    # Split only on \\n / \\r\\n / \\r.  ``str.splitlines`` would also split on
+    # \\v, \\f, \\x85, \\u2028/\\u2029 etc., silently turning text after such a
+    # character inside a comment into a new source line.
+    normalized = source.replace("\r\n", "\n").replace("\r", "\n")
+    return assemble_lines(normalized.split("\n"))
 
 
 def build_dense_image(
@@ -728,6 +761,11 @@ def build_dense_image(
     at least the highest emitted address + 1.  A smaller depth is rejected
     with ``ValueError`` rather than silently truncating emitted words.
     """
+    for addr in memory:
+        if addr < 0 or addr > MAX_ADDR:
+            raise ValueError(
+                f"Memory address {addr} out of range [0, {MAX_ADDR}]"
+            )
     if depth is not None:
         if depth < 1 or depth > MEMORY_DEPTH:
             raise ValueError(
@@ -762,6 +800,11 @@ def format_hex(memory: Dict[int, int], depth: Optional[int] = None) -> str:
 
     Record addresses are *byte* addresses (word address * 4, since each
     word is 4 bytes); internal memory addresses remain word addresses.
+    Each data record carries one word as eight hex digits, most-significant
+    byte first (e.g. word ``0x12345678`` is written ``12345678`` with no byte
+    swapping), followed by the two's-complement checksum. A loader for this
+    project's word-addressed memory reads the record's hex digits in order
+    to reconstruct the word at byte address / 4.
     """
     words = build_dense_image(memory, depth=depth)
     lines: List[str] = []
@@ -868,6 +911,11 @@ def assemble_file(
     return memory, symbols
 
 
+def _format_choice(value: str) -> str:
+    """Normalize a ``--format`` value like output extensions are normalized."""
+    return value.lower().lstrip(".")
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     """Create the CLI argument parser."""
     parser = argparse.ArgumentParser(
@@ -878,6 +926,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-f",
         "--format",
+        type=_format_choice,
         choices=("mem", "hex", "mif"),
         default=None,
         help="Output format override (defaults to output file extension, or mem)",

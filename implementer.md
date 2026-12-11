@@ -3,7 +3,7 @@
 ## Purpose
 `asm/assembler.py` is a two-pass Python assembler for the CMPS 301 6-stage pipelined RISC-like processor (Von-Neumann, 4096 x 32-bit words). It translates `.asm` source programs into memory initialization images consumable by simulation/memory-loading workflows.
 
-The assembler is ISA-compatible with the project documentation/RTL contract:
+The assembler is ISA-compatible with the project documentation (there is no RTL in this repository to validate against; see Notes below):
 - `docs/instructions.md` (canonical encoding)
 - `docs/control_unit.md` (control decode assumptions)
 - `docs/diagram_documentation.md` (datapath/control behavior)
@@ -67,17 +67,20 @@ The assembler is ISA-compatible with the project documentation/RTL contract:
   - **Labels are case-sensitive.** `Loop` and `loop` are different symbols; a reference must match the definition's case exactly (e.g. `JMP Loop` does not resolve to a label defined as `loop:`). Defining the exact same label twice (same case) is a duplicate-label error. (Mnemonics and register names, by contrast, are case-insensitive.)
   - A label may share a line with an instruction (e.g. `start: NOP`), but **a label must not be declared on the same line as `.org`** (`start: .ORG 0x10` is rejected with a line-numbered error). Put `.org` on its own line and the label on the following line.
 - `.ORG <addr>`: sets location counter to `addr` (`0..4095`). **`.org` accepts numeric operands only** — symbolic/label operands are rejected.
-- `.WORD <value|label>`: emits one raw 32-bit word (used for reset/interrupt vectors and data). Forward and backward label references are supported.
+- `.WORD <value|label>`: emits one raw 32-bit word (used for reset/interrupt vectors and data). Forward and backward label references are supported. Exactly one operand is accepted.
 - Bare numeric literal on a line: treated as a raw 32-bit data word.
+- **Hardware vectors `M[0..3]`:** `M[0]` is the reset PC, `M[1]` the hardware-interrupt vector, and `M[2]`/`M[3]` the `INT 0`/`INT 1` vectors. Define them with `.WORD`/bare words at `.ORG 0..3` and place runnable code at address 4 or above — an instruction emitted at `0..3` would overwrite a vector in the dense image. (The assembler does not hard-reject code at `0..3`, because encoding fragments/tests assemble single instructions at address 0; program authors must observe the vector layout.)
+- A label may be defined one-past-end at 4096 after filling `M[4095]` (e.g. as a `.word`/immediate end value); nothing may be emitted there and it is not a valid branch target (targets are `0..4095`). `.org` itself remains `0..4095`.
 - Comments: `#` and `;` (to end of line).
-- Numeric literals: decimal, signed (`-1`), hex (`0x...`), binary (`0b...`).
-- Memory offsets (`LDD`/`STD`): accepted range is **-2048 through 4095**.
+- Numeric literals: ASCII decimal, signed (`-1`), hex (`0x...`), binary (`0b...`), with a single leading `+`/`-` sign only. Underscores, a sign after the `0x`/`0b` prefix (`0x-5`), internal whitespace, and non-ASCII digits are rejected.
+- Memory offsets (`LDD`/`STD`): accepted range is **-2048 through 4095**. Memory operands require an explicit offset — write `0(Rsrc)`, not `(Rsrc)`.
+- `MOV`/`SWAP` operand order follows the detailed encoding in `docs/instructions.md` §1.2: `MOV Rsrc, Rdst` (first operand is the source/B field, second is the destination/D field).
 
 ## Input / Output Formats
 - Input: `.asm` text.
 - Output:
   - `.mem` (default): one 8-hex-digit 32-bit word per line, dense image from address 0 to highest emitted address.
-  - `.hex`: Intel HEX (one 32-bit word per data record, EOF record included). **Intel HEX uses byte addresses (word address × 4, i.e. 0, 4, 8, ...), while the assembler's internal memory addresses remain word addresses.**
+  - `.hex`: Intel HEX (one 32-bit word per data record, EOF record `:00000001FF` included). **Intel HEX uses byte addresses (word address × 4, i.e. 0, 4, 8, ...), while the assembler's internal memory addresses remain word addresses. The four data bytes are the word's hex digits most-significant byte first with no byte swapping (e.g. word `0x12345678` is written `12345678`); the record checksum is the two's complement of the byte sum. A loader should reconstruct each word from those hex digits and place it at word address = byte address / 4.**
   - `.mif`: Altera/Quartus MIF (`DEPTH=4096`, `WIDTH=32`, HEX address/data radix).
 
 ## CLI
@@ -135,9 +138,10 @@ py -3 -m unittest asm.test_assembler -v
 - `.mem`, `.hex`, `.mif` output generation
 - CLI invocation (`python asm/assembler.py input.asm output.mem` equivalent via `sys.executable`), including `--format`, `--depth`, and `--print-symbols`
 - audit regressions: label-on-`.org`-line rejection, label case sensitivity, `--depth` no-truncation validation (0/1/16/4096/4097/smaller/exact), `.word` edges, BOM input, and empty input
+- review regressions: strict ASCII integer literals (sign-after-prefix, underscores, non-ASCII digits, padded tokens), one-past-end label at 4096 (accepted as a value, rejected as a branch target/emission), Intel HEX byte order, BOM via `assemble_source`, and case-insensitive `--format`
 
 ## Notes / Assumptions
-- Memory is word-addressed (4096 words). Branch/jump/CALL targets are validated against the ISA's 12-bit memory address space (`0..4095`). LDD/STD offsets accept **-2048 through 4095**, consistent with the current implementation and ISA documentation (Word 2 is carried as a full 32-bit value; the hardware uses the low 12 bits for the 4K-word memory).
+- Memory is word-addressed (4096 words). Branch/jump/CALL targets are validated against the ISA's 12-bit memory address space (`0..4095`). LDD/STD offsets accept **-2048 through 4095**: Word 2 is carried as a full 32-bit value and the documentation (`docs/instructions.md` §2.1, `docs/diagram_documentation.md` §3.2/§5) describes the EX2 adder using the low 12 bits with no sign-extension, so offset values differing by 4096 (e.g. `4095` and `-1`, whose low 12 bits are both `0xFFF`) alias modulo 4096 in that datapath. The range is retained as-is; no RTL exists in this repo to confirm the adder's sign handling beyond those documents.
 - Labels are case-sensitive (see Directives above); `.org` accepts numeric operands only and must not share a line with a label.
 - `LDM`/`IADD` immediates are validated as 32-bit values (no truncation). Word 2 carries the full 32-bit value, matching the current schematic/ISA note.
 - `INT` index is restricted to `0` or `1` (vectors `M[2]`, `M[3]`); hardware interrupt `HWINT` is internal-only and not assemblable.

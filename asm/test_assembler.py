@@ -743,5 +743,171 @@ class TestAuditCLIFormatsBomAndEmpty(unittest.TestCase):
             self.assertIn("start = 0x010 (16)", proc.stdout)
 
 
+class TestStrictIntegerLiterals(unittest.TestCase):
+    """Review A: ASCII integer literals only; no sign-after-prefix/underscores."""
+
+    def _assert_error(self, src: str, expected_substr: str, expected_line: int) -> None:
+        with self.assertRaises(assembler.AssemblerError) as ctx:
+            assembler.assemble_source(src)
+        self.assertEqual(ctx.exception.line_num, expected_line)
+        self.assertIn(expected_substr.lower(), str(ctx.exception).lower())
+
+    def test_valid_signed_decimal_hex_binary_literals(self) -> None:
+        cases = {
+            "42": 42, "+42": 42, "-42": -42, "007": 7,
+            "0x10": 16, "0X10": 16, "-0x10": -16, "+0x10": 16,
+            "0b101": 5, "0B101": 5, "-0b101": -5, "-0": 0,
+        }
+        for tok, expected in cases.items():
+            with self.subTest(token=tok):
+                self.assertEqual(assembler.parse_int_literal(tok, 1, tok), expected)
+                mem, _ = assembler.assemble_source(f"LDM R1, {tok}\n")
+                self.assertEqual(mem[1], expected & 0xFFFFFFFF)
+
+    def test_sign_after_prefix_and_underscores_rejected(self) -> None:
+        for tok in ("0x-5", "0x+5", "0b-1", "0b1_0", "0x1_0", "1_0", "0x_1"):
+            with self.subTest(token=tok):
+                self._assert_error(
+                    f"LDM R1, {tok}\n", "Invalid integer literal", 1
+                )
+                with self.assertRaises(assembler.AssemblerError):
+                    assembler.parse_int_literal(tok, 1, tok)
+
+    def test_non_ascii_digits_rejected(self) -> None:
+        # Arabic-Indic, fullwidth, and Devanagari digits: Python int()/isdigit()
+        # accept these, but the documented syntax is ASCII only.
+        for tok in ("١٢٣", "１２３", "१२३", "0x١٠"):
+            with self.subTest(token=tok):
+                with self.assertRaises(assembler.AssemblerError):
+                    assembler.assemble_source(f"LDM R1, {tok}\n")
+                with self.assertRaises(assembler.AssemblerError):
+                    assembler.parse_int_literal(tok, 1, tok)
+        with self.assertRaises(assembler.AssemblerError):
+            assembler.assemble_source("SHL R1, ١\n")
+
+    def test_whitespace_padded_literal_rejected_by_parser(self) -> None:
+        # Operand whitespace in source is stripped by the lexer, but a
+        # padded/internal-whitespace token passed to the parser is malformed.
+        for tok in (" 42", "42 ", "4 2", "- 1"):
+            with self.subTest(token=tok):
+                with self.assertRaises(assembler.AssemblerError):
+                    assembler.parse_int_literal(tok, 1, tok)
+
+    def test_other_malformed_literals_rejected(self) -> None:
+        for tok in ("0x", "0b", "-", "+", "++1", "--1", "1.5", "0o17", "12a"):
+            with self.subTest(token=tok):
+                with self.assertRaises(assembler.AssemblerError):
+                    assembler.parse_int_literal(tok, 1, tok)
+
+    def test_absurdly_long_literal_is_assembler_error_not_value_error(self) -> None:
+        # Formatting a 5000-digit hex value in a range error must not escape
+        # as a bare ValueError from Python's int-to-str digit limit.
+        for src in ("LDM R1, 0x" + "f" * 5000 + "\n", "LDM R1, 0b" + "1" * 5000 + "\n"):
+            with self.assertRaises(assembler.AssemblerError):
+                assembler.assemble_source(src)
+
+
+class TestLabelAtEndOfMemory(unittest.TestCase):
+    """Review G: a one-past-end label at 4096 is a value, not an address."""
+
+    def _assert_error(self, src: str, expected_substr: str, expected_line: int) -> None:
+        with self.assertRaises(assembler.AssemblerError) as ctx:
+            assembler.assemble_source(src)
+        self.assertEqual(ctx.exception.line_num, expected_line)
+        self.assertIn(expected_substr.lower(), str(ctx.exception).lower())
+
+    def test_label_after_final_word_accepted(self) -> None:
+        mem, symbols = assembler.assemble_source(".ORG 4095\nNOP\nend:\n")
+        self.assertEqual(symbols["end"], 4096)
+        self.assertEqual(mem, {4095: 0})
+        # Same after a two-word instruction filling the last two words.
+        mem2, symbols2 = assembler.assemble_source(".ORG 4094\nLDM R1, 1\nend:\n")
+        self.assertEqual(symbols2["end"], 4096)
+        self.assertEqual(mem2[4095], 1)
+
+    def test_end_label_usable_as_word_and_immediate_value(self) -> None:
+        mem, _ = assembler.assemble_source(".WORD end\n.ORG 4095\nNOP\nend:\n")
+        self.assertEqual(mem[0], 4096)
+        mem2, _ = assembler.assemble_source(
+            "LDM R1, end\n.ORG 4094\nNOP\nNOP\nend:\n"
+        )
+        self.assertEqual(mem2[1], 4096)
+
+    def test_branch_to_end_label_rejected(self) -> None:
+        # 4096 is not a 12-bit PC target, even though the symbol exists.
+        self._assert_error(
+            "JMP end\n.ORG 4095\nNOP\nend:\n", "out of range", 1
+        )
+
+    def test_emission_at_end_rejected(self) -> None:
+        self._assert_error(
+            ".ORG 4095\nNOP\nend:\nNOP\n", "exceeds 4k memory", 4
+        )
+        self._assert_error(
+            ".ORG 4095\nNOP\nend:\n.WORD 1\n", "exceeds memory depth", 4
+        )
+        # .org itself remains limited to valid addresses 0..4095.
+        self._assert_error(".ORG 4096\nend:\n", "out of range", 1)
+
+
+class TestRobustnessFixes(unittest.TestCase):
+    """Additional audit fixes: BOM, comment line-splitting, dense-image keys."""
+
+    def test_bom_in_source_string(self) -> None:
+        mem, _ = assembler.assemble_source("\ufeffNOP\nHLT\n")
+        self.assertEqual(mem, {0: 0, 1: 1})
+        mem2, _ = assembler.assemble_lines(["\ufeffNOP"])
+        self.assertEqual(mem2, {0: 0})
+
+    def test_unicode_line_separator_in_comment_does_not_split_line(self) -> None:
+        # str.splitlines() splits on \u2028/\x0b; the assembler must not
+        # silently assemble comment text after such a character as code.
+        mem, _ = assembler.assemble_source("NOP # c\u2028HLT\nSETC\n")
+        self.assertEqual(mem, {0: 0, 1: 2})  # NOP, SETC -- no HLT
+        mem2, _ = assembler.assemble_source("NOP # c\x0bHLT\nSETC\n")
+        self.assertEqual(mem2, {0: 0, 1: 2})
+
+    def test_dense_image_rejects_out_of_range_keys(self) -> None:
+        for bad in ({4096: 1}, {-1: 1}):
+            with self.subTest(memory=bad):
+                with self.assertRaises(ValueError):
+                    assembler.build_dense_image(bad)
+                with self.assertRaises(ValueError):
+                    assembler.format_hex(bad)
+
+    def test_hex_record_word_byte_order_exact(self) -> None:
+        # Convention: byte address = word_addr * 4; data bytes are the word
+        # hex digits most-significant byte first, no byte swapping.
+        mem, _ = assembler.assemble_source(".WORD 0x12345678\n")
+        lines = assembler.format_hex(mem).strip().splitlines()
+        self.assertEqual(lines[0], ":0400000012345678E8")
+        self.assertEqual(lines[-1], ":00000001FF")
+
+    def test_cli_format_case_and_leading_dot(self) -> None:
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        asm_script = os.path.join(repo_root, "asm", "assembler.py")
+
+        def run_cli(args):
+            return subprocess.run(
+                [sys.executable, asm_script] + args,
+                capture_output=True, text=True, check=False,
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            in_asm = os.path.join(tmpdir, "prog.asm")
+            with open(in_asm, "w", encoding="utf-8") as fh:
+                fh.write("NOP\nHLT\n")
+            for fmt in ("HEX", "Hex", ".hex"):
+                with self.subTest(fmt=fmt):
+                    out_file = os.path.join(tmpdir, "prog.dat")
+                    proc = run_cli([in_asm, out_file, "-f", fmt])
+                    self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+                    with open(out_file, "r", encoding="utf-8") as fh:
+                        self.assertTrue(fh.read().startswith(":04"))
+            # An unknown format is still rejected by argparse.
+            proc = run_cli([in_asm, os.path.join(tmpdir, "x.dat"), "-f", "xyz"])
+            self.assertEqual(proc.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
