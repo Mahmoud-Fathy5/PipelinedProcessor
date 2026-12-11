@@ -1,7 +1,7 @@
 # Pipeline Registers Documentation (Living Spec)
 
 > **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) · [diagram_documentation.md](diagram_documentation.md) · [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · **Excel summary:** [control_signals.xlsx](control_signals.xlsx)  
-> **Status:** **Confirmed** across all stages (`RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222` drives **`RST_eff`** onto all reset/flush controls; in VHDL, external `rst = '0'` maps to active-high `reset = '1'`).
+> **Status:** **Confirmed** across all stages (`RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222` drives **`RST_eff`** onto all reset/flush controls; in VHDL, external `rst = '0'` is **asynchronous** into `rst_fsm` only, whose Moore output `rst_eff` (active-high) is the **synchronous** reset/flush for every pipeline register).
 
 ---
 
@@ -12,9 +12,9 @@
 | `PC` | Fetch (`F1`) | **12 / 32** (`12` used) | `PC_EN = HLT_PC_EN AND (NOT MemoryOP OR Redirect_Active OR Refetch)` | Sync load `M[0]` via `MUX[wZ-274]` under `RST_eff = 1` (no async clear) | — |
 | `PC_F2` + `f2 Flush FF` | `F1` → `F2` | **13 / 33** (`12+1`) | `PC_F2 Enable = NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | `PC_F2 <= 0`; `f2 Flush FF <= 1` (`RST_eff` preset) | `f2 Flush FF.D = Redirect_Active OR Refetch` |
 | `IF/ID` | `F2` → `Decode` | **44 / 64** (`44+0`) | `IF/ID_EN = HLT_EN AND NOT Stall_ID` | Clears to `0` (`NOP`) on `RST_eff` | `Mux[Z-82]` (`Flush_IF_ID`) before input; `Flush` port on `RST_eff` |
-| `ID/EX1` | `Decode` → `EX1` | **138 / 158** (`121+17`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[mi-3]` zeroes `WB`, `M`, `EX2`, `EX1` on `Flush_ID_EX1` |
-| `EX1/EX2` | `EX1` → `EX2` | **117 / 177** (`107+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[qz-3]` zeroes `WB`, `M`, `EX2` on `Flush_EX1_EX2` |
-| `EX2/MEM` | `EX2` → `MEM` | **106 / 146** (`96+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-196]` zeroes `WB`, `M` on `RST_eff` only |
+| `ID/EX1` | `Decode` → `EX1` | **138 / 158** (`121+17`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[mi-3]` zeroes `WB`, `M`, `EX2`, `EX1` **and `HWINT`** (18 bits) on `Flush_ID_EX1` |
+| `EX1/EX2` | `EX1` → `EX2` | **117 / 177** (`107+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[qz-3]` zeroes `WB`, `M`, `EX2` **and `HWINT`** (11 bits) on `Flush_EX1_EX2` |
+| `EX2/MEM` | `EX2` → `MEM` | **106 / 146** (`96+10`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-196]` zeroes `WB`, `M` **and `HWINT`** (11 bits) on `RST_eff` only |
 | `MEM/WB` | `MEM` → `WB` | **40 / 40** (`35+5`) | Always `1` | Clears controls to `0` (`NOP`) on `RST_eff` | `MUX[-205]` zeroes `WB` on `RST_eff` only (`MemOP`/`RET` cleared on `RST_eff`) |
 | `SP` / `CCR REG` | `MEM` / `EX1`–`EX2` | **15 / 35** (`12+3`) | `StackOp` (`SP`); `Z_EN/N_EN/C_EN` (`CCR`) | `SP <= 4095` (`0xFFF`); `CCR <= "000"` on `RST_eff` | — |
 | **Inter-Stage Total** | `PC_F2..MEM/WB` | **458 / 618 bits** (`415+43` / `575+43`) | — | Trimming `PC` (5×), `CalculatedAddress` (1×), `EX1/EX2.ReadData1` (1×), & `EX1/EX2.imm` (1×) to 12 bits saves **160 FFs** | — |
@@ -254,4 +254,21 @@
 | Standalone (`PC`, `SP`, `CCR`, `HWINT FF`, `HLT`, `RST_FSM`) | 31 / 71 | 0 | **31** | **71** |
 | **All Processor FFs (Excl. `RegFile` & `Mem`)** | **446 / 646** | **43** | **489** | **689** |
 
-> **VHDL Implementation Notes (`src/`):** Diagram [Diagram.drawio.xml](design/Diagram.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`17`/`10`/`10`/`5` bits), and optionally trims `15` more FFs (**`443` / `474`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).
+> **VHDL Implementation Notes (`src/`):** Diagram [Diagram.drawio.xml](design/Diagram.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`18`/`11`/`11`/`5` bits incl. the 1-bit `HWINT`; see §9 note), and optionally trims `15` more FFs (**`443` / `474`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).
+
+---
+
+## 9. VHDL Implementation (`src/pipeline_regs.vhd`)
+
+Six entities (architecture `rtl`), all **synchronous** on active-high `rst_eff`; address/PC fields `[11:0]`; always-enabled registers have no `en` port. Control bundles are plain vectors, bit order (MSB..LSB): `ex1(6:0)` = `ALUSrc, InOp, OutOp, MOVS, FlagWrite, CarryWrite, SETC`; `ex2` = `CondJump`; `m(6:0)` = `MemRead, MemWrite, MemoryOP, StackOp, RET_RTI, CALL, INT`; `wb(1:0)` = `RegWrite, MemToReg`; `wb(2:0)` = `RegWrite, MemToReg, RTI`.
+
+| Entity | Ports (`clk`, `rst_eff` always present) | FFs | Reset / flush behavior |
+|---|---|---:|---|
+| `pc_f2_reg` | `en`, `pc_in[11:0]`, `f2_flush_d` -> `pc_f2[11:0]`, `f2_flush` | 13 | `pc_f2` loads only when `en`; `rst_eff` -> `0`. `f2_flush` not gated by `en`: `rst_eff` -> `1`, else follows `f2_flush_d` |
+| `if_id_reg` | `en`, `instr_in[31:0]`, `pc_in[11:0]` -> `instr[31:0]`, `pc[11:0]` | 44 | `rst_eff` clears (priority), else load if `en`. Flush mux `Mux[Z-82]` is upstream |
+| `id_ex1_reg` | `flush`; `_i` in / `_o` out: `read_data1[32]`, `read_data2[32]`, `imm32[32]`, `pc[12]`, `a[3]`, `b[3]`, `d[3]`, `func[3]`, `hwint`, `ex1[7]`, `ex2`, `m[7]`, `wb[2]` | 138 | data free-running; `hwint/ex1/ex2/m/wb` zeroed on `rst_eff OR flush` |
+| `ex1_ex2_reg` | `flush`; `_i`/`_o`: `calc_value[32]`, `read_data1[12]`, `read_data2[32]`, `imm[12]`, `pc[12]`, `d[3]`, `func[3]`, `hwint`, `ex2`, `m[7]`, `wb[2]` | 117 | data free-running; `hwint/ex2/m/wb` zeroed on `rst_eff OR flush` |
+| `ex2_mem_reg` | `_i`/`_o`: `calc_value[32]`, `calc_addr[12]`, `read_data2[32]`, `pc[12]`, `ccr[3]`, `d[3]`, `func0`, `hwint`, `m[7]`, `wb[3]` | 106 | no flush port; `hwint/m/wb` zeroed on `rst_eff` |
+| `mem_wb_reg` | `_i`/`_o`: `calc_value[32]`, `d[3]`, `wb[3]`, `mem_op`, `ret_rti` | 40 | no flush port; `wb/mem_op/ret_rti` zeroed on `rst_eff` |
+
+> **Note: HWINT flush.** Deliberate deviation from the flush widths above: the 1-bit `hwint` metadata **is** flushed (`id_ex1`/`ex1_ex2` on `rst_eff OR flush`, `ex2_mem` on `rst_eff`). Otherwise a squashed `HWINT` would still reach `EX2/MEM.HWINT` and clear `HWINT PENDING FF`, losing the interrupt that [int_unit.md](int_unit.md) promises will auto re-inject. Control-reset widths become **18 / 11 / 11 / 5** bits (`ID/EX1` / `EX1/EX2` / `EX2/MEM` / `MEM/WB`, was 17 / 10 / 10 / 5); total FF counts are unchanged.

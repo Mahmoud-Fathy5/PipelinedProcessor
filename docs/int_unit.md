@@ -115,3 +115,27 @@ sequenceDiagram
 3. **Pending flag clear (`REST`) & false-trigger guard:**
    - `REST` is driven by **`EX2/MEM.HWINT`** (`OR RST_eff`, where `RST_eff` comes from `RST_FSM` and maps to active-low `rst = '0'` in VHDL), so `HWINT PENDING FF` (`pxEL5e6bgHbEdCMaS-wZ-396`) resets cleanly on `RST_eff` and otherwise stays `1` until `HWINT` commits in MEM — if an older branch/jump flushes an injected `HWINT`, it automatically re-injects once the pipeline clears.
    - `JUNC(-370)` sits after `DEMUX[b-35]` (forces `0` on Word 2) and `Mux[Z-82]` (forces `0` on `F2_invalid` / branch flush), so non-instruction words from Von-Neumann `Mem.ReadData` with bit `3 = 1` never false-trigger `ISINT?`.
+
+---
+
+## 5. VHDL Implementation (`src/int_unit.vhd`)
+
+Entity `int_unit`, architecture `rtl`. Contains `HWINT PENDING FF` (`pending_q`, 1 FF, **synchronous** reset on `rst_eff`). `Instruction[5:3]` vectors use bit order `(2)=IDX, (1)=HW, (0)=INT`.
+
+| Port | Dir | Width | Maps to |
+|---|---|---:|---|
+| `clk`, `rst_eff` | in | 1 | clock; `RST_eff` (active-high, sync) |
+| `hw_int` | in | 1 | external HW INT request (pulse >= 1 clk) |
+| `f2_inst` | in | 3 | `F2_Inst[5:3]` |
+| `ifid_inst` | in | 3 | `IF/ID.Instruction[5:3]` |
+| `hwint_exist` | in | 1 | `HWINT EXIST` |
+| `ex2_mem_hwint` | in | 1 | `EX2/MEM.HWINT` |
+| `f2_invalid` | in | 1 | `F2 Invalid` |
+| `imm32_valid` | in | 1 | `Imm32 And not F2invalid` |
+| `halted` | in | 1 | `HLT FSM.HALTED` |
+| `inject_hwint` | out | 1 | `Inject HWINT` |
+| `is_int` | out | 1 | `ISINT?` |
+| `int_index` | out | 2 | `INT INDEX` (`01`/`10`/`11`) |
+
+- `pending_q`: `rst_eff` -> `0` (top priority); else `hw_int = 1` -> `1` (**set wins over clear**, so a new request arriving the same cycle an older `HWINT` commits is kept); else `ex2_mem_hwint = 1` -> `0`.
+- `retry_int = ifid_inst(0) AND f2_invalid`; `is_int = f2_inst(0) OR retry_int`; `(sel_idx, sel_hw)` taken from `ifid_inst(2:1)` when `retry_int`, else `f2_inst(2:1)`; `int_index = (NOT sel_hw) & (sel_hw OR sel_idx)`.
