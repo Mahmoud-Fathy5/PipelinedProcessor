@@ -1,12 +1,12 @@
 # Forwarding Unit Documentation (Confirmed)
 
 > **Diagram Block:** `FORWARDING UNIT` (`lMy2ZUsteP7GXWfD9EDb-101`) in Execute-1 Stage  
-> **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) · [instructions.md](instructions.md#L289) · [diagram_documentation.md](diagram_documentation.md)  
+> **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) · [instructions.md](instructions.md#L289) · [diagram_documentation.md](diagram_documentation.md)  
 > **Status:** **Confirmed** (all inputs, `MemToReg` suppression, `MOVS` gating, and priority verified).
 
 ---
 
-## 1. Inputs (`Diagram-updated.drawio.xml`)
+## 1. Inputs (`Diagram.drawio.xml`)
 
 | Input | Source | Edge / Cell ID | Notes |
 |---|---|---|---|

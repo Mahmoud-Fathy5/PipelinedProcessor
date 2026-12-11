@@ -1,7 +1,7 @@
 # `INT UNIT` Documentation
 
 > **Diagram Blocks:** `INT UNIT` (`pxEL5e6bgHbEdCMaS-wZ-316`), `HWINT PENDING FF` (`pxEL5e6bgHbEdCMaS-wZ-396`), `HWINT OR` (`pxEL5e6bgHbEdCMaS-wZ-432`)  
-> **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) · [instructions.md](instructions.md#L97-L112) · [diagram_documentation.md](diagram_documentation.md#L50-L75)
+> **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) · [instructions.md](instructions.md#L97-L112) · [diagram_documentation.md](diagram_documentation.md#L50-L75)
 
 ---
 
@@ -13,7 +13,7 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 
 ---
 
-## 2. Interfaces (`Diagram-updated.drawio.xml`)
+## 2. Interfaces (`Diagram.drawio.xml`)
 
 ### Inputs
 
@@ -22,11 +22,13 @@ Instead of reading a second instruction word from `M[PC + 1]`, `INT UNIT` redire
 | `Instruction[5:3]` (`F2_Inst[5:3]`) | `JUNC(-370)` (after `Mux[Z-82]`, before `IF/ID`) | `pxEL5e6bgHbEdCMaS-wZ-354` | `{IDX, HW, INT}` bits of the word entering `IF/ID` |
 | `IF/ID Instruction[5:3]` | `IF/ID` bus (`SDd_2b52jzO62SN0eETA-20`) | `qfSZg633nGm4mspZ3mM2-16` | `{IDX, HW, INT}` bits of the instruction stalled in `IF/ID` (for `MemoryOP` retry) |
 | `Pending Flag` | `HWINT PENDING FF` (set by external `HW INT`) | `pxEL5e6bgHbEdCMaS-wZ-409` | Latched hardware interrupt request waiting for injection |
-| `HWINT EXIST` | `HWINT OR` (Decode `IF/ID.Inst[4]&[3]` \| `ID/EX1` \| `EX1/EX2` \| `EX2/MEM`) | `dnMsYRYyRQ59XWa9A5S4-5` | `1` while an injected `HWINT` is already active in the pipeline |
+| `HWINT EXIST` | `HWINT OR` (Decode `Inst[4]&[3]` `epvg_YedwsObWBURNfjF-1` \| `ID/EX1` \| `EX1/EX2` \| `EX2/MEM`) | `dnMsYRYyRQ59XWa9A5S4-5` | `1` while an injected `HWINT` is already active in the pipeline |
 | `EX2/MEM HWINT` | `JUNC(-462)` (`EX2/MEM.HWINT`) | `pxEL5e6bgHbEdCMaS-wZ-427` | `1` when `HWINT` reaches the MEM stage and commits its stack push |
 | `F2 Invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-26`) | `qfSZg633nGm4mspZ3mM2-19` | `MEM/WB.MemOP OR F2_Flush`; `1` when `Mem.ReadData` is not a valid instruction/vector |
 | `Imm32 And not F2invalid` | `CU` (`qfSZg633nGm4mspZ3mM2-23`) | `qfSZg633nGm4mspZ3mM2-26` | `op4 AND NOT F2_invalid`; `1` when `F2` currently carries Word 2 of an instruction in `IF/ID` |
 | `HALTED` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-46`) | `AJkUFUV-pGmjdCgnBkmP-42` | `1` when CPU is halted (blocks `Inject HWINT` until `RST_eff`) |
+
+*(Note: `RET/RTI_in_pipe` was intentionally **removed from `INT UNIT`** — `RET/RTI OR` feeds only `HAZERD DETECTION UNIT`, whose `Flush_IF_ID` at `Mux[Z-82]` already zeroes `IF/ID.Inst[4:3]` before Decode `HWINT`.)*
 
 ### Outputs
 

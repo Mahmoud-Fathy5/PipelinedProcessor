@@ -1,6 +1,6 @@
 # Pipeline Registers Documentation (Living Spec)
 
-> **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) · [diagram_documentation.md](diagram_documentation.md) · [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · **Excel summary:** [control_signals.xlsx](control_signals.xlsx)  
+> **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) · [diagram_documentation.md](diagram_documentation.md) · [control_unit.md](control_unit.md) · [hazard_detection_unit.md](hazard_detection_unit.md) · **Excel summary:** [control_signals.xlsx](control_signals.xlsx)  
 > **Status:** **Confirmed** across all stages (`RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222` drives **`RST_eff`** onto all reset/flush controls; in VHDL, external `rst = '0'` maps to active-high `reset = '1'`).
 
 ---
@@ -254,4 +254,4 @@
 | Standalone (`PC`, `SP`, `CCR`, `HWINT FF`, `HLT`, `RST_FSM`) | 31 / 71 | 0 | **31** | **71** |
 | **All Processor FFs (Excl. `RegFile` & `Mem`)** | **446 / 646** | **43** | **489** | **689** |
 
-> **VHDL Implementation Notes (`src/`):** Diagram [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`17`/`10`/`10`/`5` bits), and optionally trims `15` more FFs (**`443` / `474`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).
+> **VHDL Implementation Notes (`src/`):** Diagram [Diagram.drawio.xml](design/Diagram.drawio.xml) stays unchanged as the logical schematic while VHDL implements the `[11:0]` trims (`-200` FFs total), zero-extends unsigned `PC` (`(31 downto 12 => '0') & PC` for `CALL`/`INT`/`HWINT`, never sign-extending), reads `Mem.ReadData[11:0]` directly on Reset `M[0]`/`RET`/`RTI`, applies control-only flushes (`17`/`10`/`10`/`5` bits), and optionally trims `15` more FFs (**`443` / `474`** total) by dropping `IF/ID` `RESERVED[17:6]` (`-12b`) and deriving `MemoryOP = MemRead OR MemWrite` inside `MEM` (`-3b`).

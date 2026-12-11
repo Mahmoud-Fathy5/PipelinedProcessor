@@ -1,6 +1,6 @@
 # Instruction Execution Flows (High-Level & Per-Instruction Diagrams)
 
-> **Source of truth:** [instructions.md](instructions.md) · [diagram_documentation.md](diagram_documentation.md) · [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml)  
+> **Source of truth:** [instructions.md](instructions.md) · [diagram_documentation.md](diagram_documentation.md) · [Diagram.drawio.xml](design/Diagram.drawio.xml)  
 > Covers all **29 programmer-visible instructions** plus **2 internal instructions** (`MOVS`, `HWINT`) and **`RST_FSM` boot**, mapped across the 6 pipeline stages (`Fetch [F1+F2] → Decode → EX1 → EX2 → MEM → WB`).
 
 ---

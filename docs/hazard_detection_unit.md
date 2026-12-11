@@ -1,7 +1,7 @@
 # Hazard Detection Unit Documentation (Living Spec)
 
 > **Diagram Block:** `HAZERD DETECTION UNIT` (`lMy2ZUsteP7GXWfD9EDb-100`)  
-> **Source of truth:** [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) + [diagram_documentation.md](diagram_documentation.md)  
+> **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) + [diagram_documentation.md](diagram_documentation.md)  
 > **Status:** **Confirmed** across all stages (all `RST` terms denote **`RST_eff`** from `RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222`).
 
 ---
@@ -11,14 +11,14 @@
 | Input Signal | Source | Status | Role |
 |---|---|---|---|
 | `F2_invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`, `yZw-29`) | **Confirmed** | `MEM/WB.MemOP OR F2_Flush`; indicates current `Mem.ReadData` in `F2` is NOT a valid instruction |
-| `W8_IMM32` | `CU` (`Zw-149`) | **Confirmed** | `(op4 & ~INT) AND F2_invalid`; 2-word instruction in `IF/ID` waiting for Word 2 |
+| `W8_IMM32` | `CU` (`Zw-149`) | **Confirmed** | `op4 AND F2_invalid`; 2-word / `INT` / `HWINT` instruction in `IF/ID` waiting for Word 2 or `M[vector]` |
 | `IS_SWP?` | `CU` (`Zw-138`) | **Confirmed** | `SWAP` in `IF/ID` needing 1-cycle `PC_F2` re-fetch while `MOVS` enters `IF/ID` |
 | `ConditionalJump` | EX2 `JUNC(v-43)` (`Zw-133`) | **Confirmed** | Taken conditional branch (`JZ`/`JN`/`JC`) resolved in EX2 |
 | `JUMP/CALL` (`OR[v-35]`) | `OR[v-35]` (`Zw-128`, `Zw-131`) | **Confirmed** | `ConditionalJump OR UnConditionalJump/Call` (used inside `Redirect_Active`) |
 | `RST` (`RST_eff`) | `JUNC(-121)` ← `RST_FSM` (`Zw-124`) | **Confirmed** | Effective master reset `RST_eff` (`Wait_M0`/`Load_PC` = `1`, `RUN` = `0`) |
 | `HLT_halted` | `HLT FSM` (`AJkUFUV-pGmjdCgnBkmP-47`) | **Confirmed (Wired)** | Asserted when `HLT` enters Decode un-flushed (`IS_HLT? & ~ConditionalJump & ~MEM/WB.RET`); forces `NOP` into `ID/EX1` while older instructions drain |
 | `MEM/WB.RET` | `MEM/WB` (`wZ-152`) | **Confirmed** | `RET`/`RTI` in WB (`Redirect_Active` loads `PC` from `Mem.ReadData` and flushes `F2`) |
-| `RET/RTI_in_pipe` | `RET/RTI OR` (`AJkUFUV-pGmjdCgnBkmP-104`) | **Confirmed (Wired)** | `CU.RET_RTI OR ID/EX1.RET_RTI OR EX1/EX2.RET_RTI OR EX2/MEM.RET_RTI`; squashes post-`RET`/`RTI` fetches at `Mux[Z-82]` |
+| `RET/RTI_in_pipe` | `CU`, `ID/EX1`, `EX1/EX2`, `EX2/MEM` (`AJkUFUV-pGmjdCgnBkmP-104`) | **Confirmed (HDU-Only)** | `CU.RET_RTI OR ID/EX1.RET/RTI OR EX1/EX2.RET/RTI OR EX2/MEM.RET/RTI`; external `RET/RTI OR` (`-90`) & `INT UNIT` wire removed — feeds **only** HDU to squash post-`RET`/`RTI` fetches at `Mux[Z-82]` |
 | `MEM/WB.MemoryOP` | `MEM/WB.MemOP` (`fv-231`) | **Confirmed** | Moved to `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) |
 | `IF/ID.A`, `IF/ID.B` | `IF/ID` (`AJkUFUV-pGmjdCgnBkmP-48`) | **Confirmed (Wired)** | 3-bit source register fields for Load-Use comparison |
 | `Read A`, `Read B` | `CU` (`AJkUFUV-pGmjdCgnBkmP-51`) | **Confirmed (Wired)** | Qualifiers from `CU` so unused `000` fields never false-stall on `R0` loads |
@@ -38,6 +38,7 @@
 | `Stall_ID` | `W8_IMM32 OR LoadUse_Stall` | Holds `IF/ID`, gates `Jump or Call` (`Not Stall_ID` `AJkUFUV-pGmjdCgnBkmP-88`), and injects `NOP` into `ID/EX1` |
 | `Redirect_Active` | `RST OR MEM/WB.RET OR ConditionalJump OR UnConditionalJump/Call` | Any event loading a non-sequential target into `PC` (`gvyOLyOixpWHGuaWryZw-42`) |
 | `Refetch` | `(Stall_ID OR IS_SWP?) AND NOT F2_invalid` | `F2` held a valid instruction that `IF/ID` could not take, so `PC` must reload `PC_F2` |
+| `RET/RTI_in_pipe` | `CU.RET_RTI OR ID/EX1.RET/RTI OR EX1/EX2.RET/RTI OR EX2/MEM.RET/RTI` | Consolidated OR inside HDU (`RET/RTI OR` removed from `INT UNIT` & top-level canvas; feeds **only** HDU `Flush_IF_ID`) |
 
 ---
 
@@ -49,7 +50,7 @@
 | `Not PC_F2 Enable` | `MUX[TA-5]` (`yZw-85`) | `(Stall_ID OR IS_SWP?) AND NOT F2_invalid` | Selects `PC_F2` instead of `PC+1` into Jump/PC MUX chain |
 | `PC_F2 Enable` | `PC_F2.EN` (`yZw-31`) | `NOT ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | Holds `PC_F2` across multi-cycle stalls |
 | `F2_flush_D` | `f2 Flush FF` & `OR[A-11]` (`Zw-116`, `Zw-111`, `Zw-115`) | `Redirect_Active OR ((Stall_ID OR IS_SWP?) AND NOT F2_invalid)` | Sets `F2_flush` for 1 cycle and overrides `NOT MemoryOP` on `PC_EN` |
-| `Flush_IF_ID` | `Mux[Z-82]` (`fv-318`) | `(F2_invalid AND NOT IS_SWP?) OR ConditionalJump OR RET/RTI_in_pipe OR MEM/WB.RET OR RST` | Flushes `IF/ID` input to `NOP`; `NOT IS_SWP?` preserves `MOVS`, and `RET/RTI_in_pipe` squashes all post-`RET` instructions before `IF/ID` |
+| `Flush_IF_ID` | `Mux[Z-82]` (`fv-318`) | `(F2_invalid AND NOT IS_SWP?) OR ConditionalJump OR RET/RTI_in_pipe OR MEM/WB.RET OR RST` | Flushes `IF/ID` input to `NOP` (and zeroes `IF/ID.Inst[4:3]` before Decode `HWINT` & `JUNC(-370)`); `NOT IS_SWP?` preserves `MOVS`, and `RET/RTI_in_pipe` isolates `INT UNIT` without a separate `INT UNIT` wire |
 | `Flush_ID_EX1` | `MUX[mi-3]` (`2mi-21`) | `Stall_ID OR ConditionalJump OR HLT_halted OR RST` | Injects `NOP` bubble into `ID/EX1` |
 | `Flush_EX1_EX2` | `MUX[qz-3]` (`bqz-15`) | `ConditionalJump OR RST` | Flushes EX1 instruction on taken EX2 branch |
 | `Flush_EX2_MEM` | `MUX[-196]` (`wZ-201`) | `RST` | Only `RST` flushes MEM (`RET/RTI_in_pipe` prevents post-`RET` instructions from ever entering EX1) |

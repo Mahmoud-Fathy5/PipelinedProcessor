@@ -1,7 +1,7 @@
 # Control Unit (`CU`) Documentation (Living Spec)
 
 > **Diagram Block:** `CU` (`LMWrpkwF24qis-vl7IBs-1`) in Decode Stage  
-> **Source of truth:** [instructions.md](instructions.md#L239-L285) + [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) · **Excel table:** [control_signals.xlsx](control_signals.xlsx)  
+> **Source of truth:** [instructions.md](instructions.md#L239-L285) + [Diagram.drawio.xml](design/Diagram.drawio.xml) · **Excel table:** [control_signals.xlsx](control_signals.xlsx)  
 > **Status:** **Confirmed** across all pipeline stages (Fetch, Decode, EX1, EX2, MEM, and WB).
 
 ---
@@ -14,7 +14,7 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 |---|---|---:|---|---|
 | `OPCODE[31:27]` (`op[4:0]`) | `IF/ID` (`5_8NvNJiryVtiFYG17Nx-1`) | 5 | Wired | Instruction class and variant decode |
 | `F2_invalid` | `F2 Invalid` OR (`gvyOLyOixpWHGuaWryZw-9`) | 1 | Wired (`yZw-10`) | `MEM/WB.MemOP OR F2_Flush` — qualifies Word 2 arrival & ID `Jump or Call` |
-| `MemoryOP` | `EX2/MEM` (`Nj3jxXCfnzVE2U5aY2mi-1`) | 1 | **Removed (Verified)** | Leftover wire from prior `PC EN` scheme already removed in `Diagram-updated.drawio.xml`; `PC EN` now uses `AND[w-91]`/`OR[A-11]` |
+| `MemoryOP` | `EX2/MEM` (`Nj3jxXCfnzVE2U5aY2mi-1`) | 1 | **Removed (Verified)** | Leftover wire from prior `PC EN` scheme already removed in `Diagram.drawio.xml`; `PC EN` now uses `AND[w-91]`/`OR[A-11]` |
 | `FUNC[2:0]` (`Inst[2:0]`) | `IF/ID` (`AJkUFUV-pGmjdCgnBkmP-31` via `JUNC(v-16)`) | 3 | **Wired** | Required for `IS_HLT?`, `SETC`, `OutOp`, `InOp`, `FlagWrite`, `CarryWrite`, `MemRead`, `MemWrite`, `StackOp`, `Jump or Call`, `CALL`, `RET`/`RTI`, `ReadsA`/`ReadsB` |
 | `INT` (`Inst[3]`) | `IF/ID` (`gvyOLyOixpWHGuaWryZw-153` via `SDd_2b52jzO62SN0eETA-20`) | 1 | **Wired** | Carried in `M` (`Interrupt`/`PushFlags`); distinguishes `INT`/`HWINT` vs `CALL` for `PC+1`/`PC` vs `PC+2` (`MUX[wZ-61]`) |
 | `HW` (`Inst[4]`) / `IDX` (`Inst[5]`) | `IF/ID` | 1+1 | **Confirmed** | Handled by `INT UNIT` for vector address (`1/2/3`), while Decode `HWINT` (`Inst[4] AND Inst[3]`) → `ID/EX1.HWINT → EX2/MEM.HWINT` selects `PC` vs `PC+1` in MEM |
@@ -67,8 +67,8 @@ Notation: `op4..op0 = Inst[31:27]`, `F2..F0 = Inst[2:0]`, `IDX/HW/INT = Inst[5]/
 | `StackOp` | MEM (`SP` `FW9-14`, `MUX[nq-5]`) | `(IsMEM AND NOT op4) OR (IsCTL AND (NOT op4 OR F0))` | **Confirmed:** Selects `SP_addr` on `MUX[nq-5]` & enables `SP` update via `MUX[FW9-14]` (`FUNC[0]=0`: pre-inc `SP_addr=SP+1, SP_next=SP+1`; `FUNC[0]=1`: post-dec `SP_addr=SP, SP_next=SP-1`; `RST: SP<=4095`) |
 | `CALL` | MEM (`MUX[wZ-61]`) | `IsCTL AND op4 AND F0 AND NOT INT` | **Confirmed:** Carried in `M` (`AJkUFUV-pGmjdCgnBkmP-204` → `wZ-122`); selects `PC+2` on `StoreData` `MUX[wZ-61]` |
 | `Interrupt` / `PushFlags` | MEM (`MUX[wZ-61]`) | `INT` | **Confirmed:** Carried in `M` (`AJkUFUV-pGmjdCgnBkmP-204` → `wZ-122`); with `EX2/MEM.HWINT`, selects `{CCR[2:0], PC+1}` (`SWINT`) or `{CCR[2:0], PC}` (`HWINT`) with `[31:29] = {C, N, Z}` |
-| `RET` / `RTI` | `RET/RTI OR`, MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0` *(no separate `RTI` CU output)* | **Confirmed:** `RET_RTI` feeds `RET/RTI OR` (`-90`) & `MEM/WB.RET/RTI`; `RTI = EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-122`) → `EX2/MEM.WB` → `MEM/WB.WB` (`RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]` while 12-bit `PC` slices `Mem.ReadData[11:0]` directly) |
+| `RET` / `RTI` | `HAZERD DETECTION UNIT` (`RET/RTI_in_pipe`), MEM/WB (`PC` & `CCR`) | `RET_RTI = IsCTL AND NOT op4 AND NOT F0` *(no separate `RTI` CU output)* | **Confirmed:** `RET_RTI` feeds `HAZERD DETECTION UNIT` (`RET/RTI_in_pipe` only; external `RET/RTI OR` & `INT UNIT` wire removed) & `MEM/WB.RET/RTI`; `RTI = EX1/EX2.RET/RTI AND FUNC[1]` (`AJkUFUV-122`) → `EX2/MEM.WB` → `MEM/WB.WB` (`RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]` while 12-bit `PC` slices `Mem.ReadData[11:0]` directly) |
 | `MemToReg` | WB (`MUX[b-14]`) | `IsMEM AND NOT F0` | **Confirmed:** Selects `Mem.ReadData` (`EDb-9`) over `MEM/WB.CalculatedValue` (`EDb-16`) on `POP`/`LDD` (`0` = ALU/`IN` result; also Load-Use flag) |
 | `RegWrite` | WB (`RegFile`, `FORWARDING`) | `(IsALU AND NOT (IsALU AND NOT op1 AND op0)) OR InOp OR (IsMEM AND NOT F0)` | **Confirmed:** Writes `RegFile` on `falling_edge(clk)` for ALU (except `CMP`), `IN`, `POP`, `LDD`; `MEM/WB.RegWrite` (`Bp7a-306`) also feeds `FORWARDING UNIT` |
 
-> **VHDL Implementation Note (`src/`):** While [Diagram-updated.drawio.xml](design/Diagram-updated.drawio.xml) stays unchanged as the logical schematic, VHDL collapses `ALUSrc` (`MUX[Z-36]`) + `InOp` (`MUX[AJkUFUV-109]`) into one 3-way EX1 Port B priority MUX (`IN.PORT` > `imm32` > `FwdB`), shares one 12-bit `PC + {2|1|0}` adder before a 2-to-1 `StoreData` `MUX[wZ-61]` driven by `CALL OR INT` (zero-extending unsigned `PC`), and trims `EX1/EX2` address/target paths to `[11:0]` (`-200` FFs total).
+> **VHDL Implementation Note (`src/`):** While [Diagram.drawio.xml](design/Diagram.drawio.xml) stays unchanged as the logical schematic, VHDL collapses `ALUSrc` (`MUX[Z-36]`) + `InOp` (`MUX[AJkUFUV-109]`) into one 3-way EX1 Port B priority MUX (`IN.PORT` > `imm32` > `FwdB`), shares one 12-bit `PC + {2|1|0}` adder before a 2-to-1 `StoreData` `MUX[wZ-61]` driven by `CALL OR INT` (zero-extending unsigned `PC`), and trims `EX1/EX2` address/target paths to `[11:0]` (`-200` FFs total).
