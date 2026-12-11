@@ -67,3 +67,4 @@ If the Sigasi Magic HDL MCP server is available, use it for instant VHDL diagnos
 - Use `unsigned()` / `signed()` for arithmetic, never raw `std_logic_vector`
 - Variables for combinational temps, signals for registered values
 - Named port association: `port map(a => x, b => y)` not positional
+- ALWAYS label every `process` (e.g., `proc_name: process(...)`) so RTL/schematic diagrams are clear and readable
