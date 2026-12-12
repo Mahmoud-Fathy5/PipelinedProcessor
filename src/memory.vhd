@@ -36,9 +36,9 @@ use std.textio.all;
 -- Quartus cannot elaborate TEXTIO file loops (its elaboration limit
 -- aborts unguarded file reads), so synthesis always zero-initialises this
 -- entity. Loading a program into the FPGA bitstream via assembler .mif
--- output belongs to the future processor top-level integration. (ModelSim
--- may warn vcom-1283 about file references inside the pure function; the
--- loading still elaborates and runs, as verified by testbench/memory_tb.vhd.)
+-- output belongs to the future processor top-level integration. Implemented
+-- as an impure function (IEEE 1076-1993 standard for file I/O), verified
+-- by testbench/memory_tb.vhd.
 entity memory is
     generic(
         INIT_FILE : string := ""  -- simulation .mem image path; "" = all zero
@@ -59,7 +59,7 @@ architecture sync_ram of memory is
     -- Simulation-only .mem loader (see header). Words are 8 hex digits per
     -- line, most-significant nibble first, placed from address 0 upward;
     -- addresses past the end of the file stay zero.
-    function load_mem(path : string) return ram_type is
+    impure function load_mem(path : string) return ram_type is
         variable ram_v : ram_type := (others => (others => '0'));
 -- synthesis translate_off
         file fin       : text;
@@ -69,6 +69,7 @@ architecture sync_ram of memory is
         variable word  : std_logic_vector(31 downto 0);
         variable idx   : integer := 0;
         variable nib   : integer;
+        variable nib_u : unsigned(3 downto 0);
         variable ch    : character;
 -- synthesis translate_on
     begin
@@ -93,8 +94,9 @@ architecture sync_ram of memory is
                             when 'e' | 'E' => nib := 14;  when 'f' | 'F' => nib := 15;
                             when others    => nib := 0;
                         end case;
+                        nib_u := to_unsigned(nib, 4);
                         for b in 0 to 3 loop
-                            if to_unsigned(nib, 4)(b) = '1' then
+                            if nib_u(b) = '1' then
                                 word(32 - i*4 + b) := '1';
                             end if;
                         end loop;
