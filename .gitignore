@@ -7,3 +7,4 @@ quartus/output_files/
 *.sof
 *.rpt
 *.qws
+asm/__pycache__/
