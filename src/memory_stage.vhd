@@ -14,7 +14,7 @@ entity memory_stage is
         ex2_mem_ccr        : in  std_logic_vector(2 downto 0);   -- EX2/MEM CCR[2:0] = {C, N, Z}
         ex2_mem_func0      : in  std_logic;                      -- EX2/MEM FUNC[0]
         ex2_mem_hwint      : in  std_logic;                      -- EX2/MEM HWINT
-        ex2_mem_m          : in  std_logic_vector(6 downto 0);   -- EX2/MEM M bundle
+        ex2_mem_m          : in  std_logic_vector(2 downto 0);   -- EX2/MEM encoded M bundle
         mem_addr           : out std_logic_vector(11 downto 0);  -- stage memory address -> F1 MUX
         store_data         : out std_logic_vector(31 downto 0);  -- Mem.WriteData
         sp_val             : out std_logic_vector(11 downto 0);  -- current SP value (observability)
@@ -39,9 +39,12 @@ architecture rtl of memory_stage is
 
     constant ZERO_PAD_17 : std_logic_vector(16 downto 0) := (others => '0');
 
+    signal mem_read_i  : std_logic;
+    signal memory_op_i : std_logic;
     signal stack_op    : std_logic;
     signal call_op     : std_logic;
     signal int_op      : std_logic;
+    signal call_or_int : std_logic;
     signal sp_addr     : std_logic_vector(11 downto 0);
     signal pc_inc      : unsigned(11 downto 0);
     signal saved_pc    : std_logic_vector(11 downto 0);
@@ -49,14 +52,19 @@ architecture rtl of memory_stage is
     signal pc_word     : std_logic_vector(31 downto 0);
 begin
 
-    -- Unpack M bundle: m(6:0) = MemRead, MemWrite, MemoryOP, StackOp, RET_RTI, CALL, INT
-    mem_read  <= ex2_mem_m(6);
-    mem_write <= ex2_mem_m(5);
-    memory_op <= ex2_mem_m(4);
-    stack_op  <= ex2_mem_m(3);
-    ret_rti   <= ex2_mem_m(2);
-    call_op   <= ex2_mem_m(1);
-    int_op    <= ex2_mem_m(0);
+    -- Decode 3-bit M bundle:
+    --   000=NONE, 001=LDD, 010=STD, 011=POP, 100=PUSH, 101=RET/RTI, 110=CALL, 111=INT/HWINT
+    mem_read_i  <= ex2_mem_m(0) and (not (ex2_mem_m(2) and ex2_mem_m(1)));
+    memory_op_i <= ex2_mem_m(2) or ex2_mem_m(1) or ex2_mem_m(0);
+    stack_op    <= ex2_mem_m(2) or (ex2_mem_m(1) and ex2_mem_m(0));
+    call_or_int <= ex2_mem_m(2) and ex2_mem_m(1);
+
+    mem_read  <= mem_read_i;
+    mem_write <= memory_op_i and (not mem_read_i);
+    memory_op <= memory_op_i;
+    ret_rti   <= '1' when ex2_mem_m = "101" else '0';
+    call_op   <= '1' when ex2_mem_m = "110" else '0';
+    int_op    <= '1' when ex2_mem_m = "111" else '0';
 
     -- Stack Pointer unit instance (active-low rst_eff_n)
     sp_inst : sp_unit
@@ -81,6 +89,6 @@ begin
     saved_flags <= ex2_mem_ccr when int_op = '1' else "000";
     pc_word     <= saved_flags & ZERO_PAD_17 & saved_pc;
 
-    store_data <= pc_word when (call_op = '1' or int_op = '1') else ex2_mem_read_data2;
+    store_data <= pc_word when call_or_int = '1' else ex2_mem_read_data2;
 
 end architecture rtl;

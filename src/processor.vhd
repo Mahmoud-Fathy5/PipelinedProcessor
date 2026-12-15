@@ -217,7 +217,7 @@ architecture structural of processor is
             hwint_i      : in  std_logic;
             ex1_i        : in  std_logic_vector(6 downto 0);
             ex2_i        : in  std_logic;
-            m_i          : in  std_logic_vector(6 downto 0);
+            m_i          : in  std_logic_vector(2 downto 0);
             wb_i         : in  std_logic_vector(1 downto 0);
             read_data1_o : out std_logic_vector(31 downto 0);
             read_data2_o : out std_logic_vector(31 downto 0);
@@ -230,7 +230,7 @@ architecture structural of processor is
             hwint_o      : out std_logic;
             ex1_o        : out std_logic_vector(6 downto 0);
             ex2_o        : out std_logic;
-            m_o          : out std_logic_vector(6 downto 0);
+            m_o          : out std_logic_vector(2 downto 0);
             wb_o         : out std_logic_vector(1 downto 0)
         );
     end component id_ex1_reg;
@@ -249,7 +249,7 @@ architecture structural of processor is
             func_i       : in  std_logic_vector(2 downto 0);
             hwint_i      : in  std_logic;
             ex2_i        : in  std_logic;
-            m_i          : in  std_logic_vector(6 downto 0);
+            m_i          : in  std_logic_vector(2 downto 0);
             wb_i         : in  std_logic_vector(1 downto 0);
             calc_value_o : out std_logic_vector(31 downto 0);
             read_data1_o : out std_logic_vector(11 downto 0);
@@ -260,7 +260,7 @@ architecture structural of processor is
             func_o       : out std_logic_vector(2 downto 0);
             hwint_o      : out std_logic;
             ex2_o        : out std_logic;
-            m_o          : out std_logic_vector(6 downto 0);
+            m_o          : out std_logic_vector(2 downto 0);
             wb_o         : out std_logic_vector(1 downto 0)
         );
     end component ex1_ex2_reg;
@@ -277,7 +277,7 @@ architecture structural of processor is
             d_i          : in  std_logic_vector(2 downto 0);
             func0_i      : in  std_logic;
             hwint_i      : in  std_logic;
-            m_i          : in  std_logic_vector(6 downto 0);
+            m_i          : in  std_logic_vector(2 downto 0);
             wb_i         : in  std_logic_vector(2 downto 0);
             calc_value_o : out std_logic_vector(31 downto 0);
             calc_addr_o  : out std_logic_vector(11 downto 0);
@@ -287,7 +287,7 @@ architecture structural of processor is
             d_o          : out std_logic_vector(2 downto 0);
             func0_o      : out std_logic;
             hwint_o      : out std_logic;
-            m_o          : out std_logic_vector(6 downto 0);
+            m_o          : out std_logic_vector(2 downto 0);
             wb_o         : out std_logic_vector(2 downto 0)
         );
     end component ex2_mem_reg;
@@ -367,7 +367,6 @@ architecture structural of processor is
             cond_jump        : in  std_logic;
             mem_read         : in  std_logic;
             mem_write        : in  std_logic;
-            memory_op        : in  std_logic;
             stack_op         : in  std_logic;
             ret_rti          : in  std_logic;
             call_op          : in  std_logic;
@@ -387,7 +386,7 @@ architecture structural of processor is
             if_id_en         : out std_logic;
             ex1_ctrl         : out std_logic_vector(6 downto 0);
             ex2_ctrl         : out std_logic;
-            m_ctrl           : out std_logic_vector(6 downto 0);
+            m_ctrl           : out std_logic_vector(2 downto 0);
             wb_ctrl          : out std_logic_vector(1 downto 0)
         );
     end component decode_stage;
@@ -447,7 +446,7 @@ architecture structural of processor is
             ex2_mem_ccr        : in  std_logic_vector(2 downto 0);
             ex2_mem_func0      : in  std_logic;
             ex2_mem_hwint      : in  std_logic;
-            ex2_mem_m          : in  std_logic_vector(6 downto 0);
+            ex2_mem_m          : in  std_logic_vector(2 downto 0);
             mem_addr           : out std_logic_vector(11 downto 0);
             store_data         : out std_logic_vector(31 downto 0);
             sp_val             : out std_logic_vector(11 downto 0);
@@ -544,7 +543,7 @@ architecture structural of processor is
 
     signal id_ex1_ctrl     : std_logic_vector(6 downto 0);
     signal id_ex2_ctrl     : std_logic;
-    signal id_m_ctrl       : std_logic_vector(6 downto 0);
+    signal id_m_ctrl       : std_logic_vector(2 downto 0);
     signal id_wb_ctrl      : std_logic_vector(1 downto 0);
 
     -- Hazard Detection Unit
@@ -569,7 +568,8 @@ architecture structural of processor is
     signal id_ex1_hwint      : std_logic;
     signal id_ex1_ex1        : std_logic_vector(6 downto 0);
     signal id_ex1_ex2        : std_logic;
-    signal id_ex1_m          : std_logic_vector(6 downto 0);
+    signal id_ex1_m          : std_logic_vector(2 downto 0);
+    signal id_ex1_ret_rti    : std_logic;
     signal id_ex1_wb         : std_logic_vector(1 downto 0);
 
     signal fwd_a             : std_logic_vector(1 downto 0);
@@ -590,7 +590,8 @@ architecture structural of processor is
     signal ex1_ex2_func       : std_logic_vector(2 downto 0);
     signal ex1_ex2_hwint      : std_logic;
     signal ex1_ex2_ex2        : std_logic;
-    signal ex1_ex2_m          : std_logic_vector(6 downto 0);
+    signal ex1_ex2_m          : std_logic_vector(2 downto 0);
+    signal ex1_ex2_ret_rti    : std_logic;
     signal ex1_ex2_wb         : std_logic_vector(1 downto 0);
 
     signal cond_jump_taken    : std_logic;
@@ -607,7 +608,7 @@ architecture structural of processor is
     signal ex2_mem_d          : std_logic_vector(2 downto 0);
     signal ex2_mem_func0      : std_logic;
     signal ex2_mem_hwint      : std_logic;
-    signal ex2_mem_m          : std_logic_vector(6 downto 0);
+    signal ex2_mem_m          : std_logic_vector(2 downto 0);
     signal ex2_mem_wb         : std_logic_vector(2 downto 0);
 
     signal mem_stage_addr     : std_logic_vector(11 downto 0);
@@ -803,7 +804,6 @@ begin
             cond_jump        => cu_cond_jump,
             mem_read         => cu_mem_read,
             mem_write        => cu_mem_write,
-            memory_op        => cu_memory_op,
             stack_op         => cu_stack_op,
             ret_rti          => cu_ret_rti,
             call_op          => cu_call_op,
@@ -863,8 +863,8 @@ begin
             hlt_halted         => hlt_halted,
             mem_wb_ret         => mem_wb_ret_rti,
             cu_ret_rti         => cu_ret_rti,
-            id_ex1_ret_rti     => id_ex1_m(2),
-            ex1_ex2_ret_rti    => ex1_ex2_m(2),
+            id_ex1_ret_rti     => id_ex1_ret_rti,
+            ex1_ex2_ret_rti    => ex1_ex2_ret_rti,
             ex2_mem_ret_rti    => ex2_mem_ret_rti,
             if_id_a            => hdu_if_id_a,
             if_id_b            => id_b,
@@ -887,6 +887,10 @@ begin
             flush_ex2_mem      => open,
             flush_mem_wb       => open
         );
+
+    -- Decode RET/RTI from 3-bit M bundle ("101") for HDU & EX2
+    id_ex1_ret_rti  <= '1' when id_ex1_m  = "101" else '0';
+    ex1_ex2_ret_rti <= '1' when ex1_ex2_m = "101" else '0';
 
     --------------------------------------------------------------------------
     -- ID/EX1 Pipeline Register
@@ -1010,7 +1014,7 @@ begin
             ex1_ex2_imm        => ex1_ex2_imm,
             ex1_ex2_func       => ex1_ex2_func,
             ex1_ex2_cond_jump  => ex1_ex2_ex2,
-            ex1_ex2_ret_rti    => ex1_ex2_m(2),
+            ex1_ex2_ret_rti    => ex1_ex2_ret_rti,
             ex1_ex2_wb         => ex1_ex2_wb,
             ccr                => ccr_val,
             cond_jump_taken    => cond_jump_taken,

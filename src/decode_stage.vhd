@@ -25,7 +25,6 @@ entity decode_stage is
         cond_jump        : in  std_logic;                     -- CU CondJump
         mem_read         : in  std_logic;                     -- CU MemRead
         mem_write        : in  std_logic;                     -- CU MemWrite
-        memory_op        : in  std_logic;                     -- CU MemoryOP
         stack_op         : in  std_logic;                     -- CU StackOp
         ret_rti          : in  std_logic;                     -- CU RET/RTI
         call_op          : in  std_logic;                     -- CU CALL
@@ -45,7 +44,7 @@ entity decode_stage is
         if_id_en         : out std_logic;                     -- IF/ID enable = HLT_EN and ((not Stall_ID) or cond_jump_taken or mem_wb_ret)
         ex1_ctrl         : out std_logic_vector(6 downto 0);  -- packed EX1 bundle
         ex2_ctrl         : out std_logic;                     -- packed EX2 bundle (CondJump)
-        m_ctrl           : out std_logic_vector(6 downto 0);  -- packed M bundle
+        m_ctrl           : out std_logic_vector(2 downto 0);  -- binary-encoded M bundle
         wb_ctrl          : out std_logic_vector(1 downto 0)   -- packed WB bundle
     );
 end entity decode_stage;
@@ -69,9 +68,18 @@ begin
     if_id_en         <= hlt_en and ((not stall_id) or cond_jump_taken or mem_wb_ret);
 
     -- Control bundle packing matching src/pipeline_regs.vhd
+    -- M bundle binary encoding: 000=NONE, 001=LDD, 010=STD, 011=POP,
+    --                           100=PUSH, 101=RET/RTI, 110=CALL, 111=INT/HWINT
     ex1_ctrl <= alu_src & in_op & out_op & movs & flag_write & carry_write & setc;
     ex2_ctrl <= cond_jump;
-    m_ctrl   <= mem_read & mem_write & memory_op & stack_op & ret_rti & call_op & int_op;
+    m_ctrl   <= "111" when int_op   = '1' else
+                "110" when call_op  = '1' else
+                "101" when ret_rti  = '1' else
+                "100" when (stack_op = '1' and mem_write = '1') else
+                "011" when (stack_op = '1' and mem_read  = '1') else
+                "010" when mem_write = '1' else
+                "001" when mem_read  = '1' else
+                "000";
     wb_ctrl  <= reg_write & mem_to_reg;
 
 end architecture rtl;
