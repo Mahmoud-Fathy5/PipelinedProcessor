@@ -66,3 +66,7 @@ set_global_assignment -name VHDL_FILE ../src/execute2_stage.vhd
 set_global_assignment -name VHDL_FILE ../src/memory_stage.vhd
 set_global_assignment -name VHDL_FILE ../src/writeback_stage.vhd
 set_global_assignment -name VHDL_FILE ../src/processor.vhd
+set_global_assignment -name OPTIMIZATION_TECHNIQUE AREA
+set_global_assignment -name AUTO_RESOURCE_SHARING ON
+set_global_assignment -name FITTER_EFFORT "STANDARD FIT"
+set_global_assignment -name NUM_PARALLEL_PROCESSORS 4

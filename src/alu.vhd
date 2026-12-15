@@ -28,17 +28,28 @@ entity alu is
 end alu;
 
 architecture rtl of alu is
-    signal b_eff     : unsigned(31 downto 0);  -- adder operand B: b, ~b or 0
-    signal b_inv     : std_logic_vector(31 downto 0);  -- FUNC[0] replicated (invert B for SUB)
-    signal cin       : std_logic;             -- adder carry-in
-    signal sum33     : unsigned(32 downto 0);  -- shared adder/subtractor output
-    signal sh_rev    : std_logic;              -- 1 = SHR (reverse in and out)
-    signal sh_in     : std_logic_vector(31 downto 0);
-    signal sh_wide   : unsigned(32 downto 0);  -- shifted value, bit 32 = bit shifted out
-    signal sh_out    : std_logic_vector(31 downto 0);
-    signal sh_res    : std_logic_vector(31 downto 0);
-    signal res_i     : std_logic_vector(31 downto 0);
-    signal c_i       : std_logic;
+    constant Z16 : std_logic_vector(15 downto 0) := (others => '0');
+    constant Z8  : std_logic_vector(7 downto 0)  := (others => '0');
+    constant Z4  : std_logic_vector(3 downto 0)  := (others => '0');
+    constant Z2  : std_logic_vector(1 downto 0)  := (others => '0');
+
+    signal b_eff        : unsigned(31 downto 0);         -- adder operand B: b, ~b or 0
+    signal b_inv        : std_logic_vector(31 downto 0); -- FUNC[0] replicated (invert B for SUB)
+    signal cin          : std_logic;                     -- adder carry-in
+    signal sum34        : unsigned(33 downto 0);         -- 2-operand adder with cin folded at bit 0
+    signal sum33        : std_logic_vector(32 downto 0); -- shared adder/subtractor output
+    signal sh_rev       : std_logic;                     -- 1 = SHR (reverse in and out)
+    signal sh_in        : std_logic_vector(31 downto 0);
+    signal sh_s0        : std_logic_vector(32 downto 0); -- explicit 5-stage 33-bit left barrel shifter
+    signal sh_s1        : std_logic_vector(32 downto 0);
+    signal sh_s2        : std_logic_vector(32 downto 0);
+    signal sh_s3        : std_logic_vector(32 downto 0);
+    signal sh_s4        : std_logic_vector(32 downto 0);
+    signal sh_s5        : std_logic_vector(32 downto 0);
+    signal logic_pass_b : std_logic_vector(31 downto 0); -- factored AND / NOT / PASS B pre-mux
+    signal res_sel      : std_logic_vector(1 downto 0);  -- 00=adder, 01=SHL, 10=SHR, 11=logic_pass_b
+    signal res_i        : std_logic_vector(31 downto 0);
+    signal c_i          : std_logic;
 begin
 
     -- Shared adder/subtractor: ADD (b,0)  SUB (~b,1)  INC (0,1)
@@ -46,39 +57,44 @@ begin
     b_eff <= (others => '0') when func(1) = '1'
              else unsigned(b xor b_inv);
     cin   <= func(0) or func(1);
+    sum34 <= ('0' & unsigned(a) & cin) + ('0' & b_eff & cin);
+    sum33 <= std_logic_vector(sum34(33 downto 1));
 
-    adder_proc : process(a, b_eff, cin)
-        variable cin_v : unsigned(0 downto 0);
-    begin
-        cin_v(0) := cin;
-        sum33 <= ('0' & unsigned(a)) + ('0' & b_eff) + resize(cin_v, 33);
-    end process adder_proc;
-
-    -- Shared reversible barrel shifter: SHR = reverse, shift left, reverse
+    -- Shared reversible 5-stage barrel shifter: SHR = reverse in, shift left, reverse in final mux
     sh_rev <= func(2);
 
     rev_in_gen : for i in 0 to 31 generate
-        sh_in(i)  <= a(31 - i) when sh_rev = '1' else a(i);
-        sh_res(i) <= sh_out(31 - i) when sh_rev = '1' else sh_out(i);
+        sh_in(i) <= a(31 - i) when sh_rev = '1' else a(i);
     end generate rev_in_gen;
 
-    shift_proc : process(sh_in, b)
-    begin
-        sh_wide <= shift_left('0' & unsigned(sh_in), to_integer(unsigned(b(4 downto 0))));
-    end process shift_proc;
-    sh_out <= std_logic_vector(sh_wide(31 downto 0));
+    sh_s0 <= '0' & sh_in;
+    sh_s1 <= (sh_s0(16 downto 0) & Z16) when b(4) = '1' else sh_s0;
+    sh_s2 <= (sh_s1(24 downto 0) & Z8)  when b(3) = '1' else sh_s1;
+    sh_s3 <= (sh_s2(28 downto 0) & Z4)  when b(2) = '1' else sh_s2;
+    sh_s4 <= (sh_s3(30 downto 0) & Z2)  when b(1) = '1' else sh_s3;
+    sh_s5 <= (sh_s4(31 downto 0) & '0') when b(0) = '1' else sh_s4;
 
-    -- Result select
-    with func select
-        res_i <= std_logic_vector(sum33(31 downto 0)) when "000" | "001" | "010",
-                 sh_res                               when "011" | "110",
-                 a and b                              when "100",
-                 not a                                when "101",
-                 b                                    when others;  -- "111" pass B
+    -- Factored 4-input pre-mux for AND (100), NOT (101), PASS B (111)
+    logic_pass_b <= (a and b) when func(1 downto 0) = "00" else
+                    (not a)   when func(1 downto 0) = "01" else
+                    b;
+
+    -- Final 4:1 result select (folds SHR output reversal)
+    res_sel(1) <= func(2);
+    res_sel(0) <= (func(2) and (not (func(1) and (not func(0)))))
+                  or ((not func(2)) and func(1) and func(0));
+
+    res_mux_gen : for i in 0 to 31 generate
+        with res_sel select
+            res_i(i) <= sum33(i)        when "00",
+                        sh_s5(i)        when "01",
+                        sh_s5(31 - i)   when "10",
+                        logic_pass_b(i) when others;
+    end generate res_mux_gen;
 
     -- Carry select: adder carry-out, SHL shifted-out bit, else 0
     c_i <= '0'       when func(2) = '1' else
-           sh_wide(32) when func(1 downto 0) = "11" else
+           sh_s5(32) when func(1 downto 0) = "11" else
            sum33(32);
 
     result <= res_i;
