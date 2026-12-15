@@ -160,7 +160,7 @@ begin
         alias int_hlt_halted     : std_logic is << signal .adversarial_processor_tb.dut_int.hlt_halted : std_logic >>;
         alias int_if_id_pc       : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.if_id_pc : std_logic_vector(11 downto 0) >>;
         alias int_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
-        alias int_ex2_mem_m      : std_logic_vector(6 downto 0) is << signal .adversarial_processor_tb.dut_int.ex2_mem_m : std_logic_vector(6 downto 0) >>;
+        alias int_ex2_mem_m      : std_logic_vector(2 downto 0) is << signal .adversarial_processor_tb.dut_int.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias int_ex2_mem_hwint  : std_logic is << signal .adversarial_processor_tb.dut_int.ex2_mem_hwint : std_logic >>;
         alias int_imm32_valid    : std_logic is << signal .adversarial_processor_tb.dut_int.cu_imm32_valid : std_logic >>;
         alias int_id_ex1_ex1     : std_logic_vector(6 downto 0) is << signal .adversarial_processor_tb.dut_int.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
@@ -413,7 +413,7 @@ begin
 
                 if not armed_w2 and int_if_id_pc = x"029" and int_imm32_valid = '1' then
                     intr_int <= '1'; armed_w2 := true;
-                elsif not armed_memop and int_ex2_mem_pc = x"031" and int_ex2_mem_m(4) = '1' then
+                elsif not armed_memop and int_ex2_mem_pc = x"031" and int_ex2_mem_m /= "000" then
                     intr_int <= '1'; armed_memop := true;
                 elsif not armed_jz and int_if_id_pc = x"03B" and int_imm32_valid = '1' then
                     intr_int <= '1'; armed_jz := true;

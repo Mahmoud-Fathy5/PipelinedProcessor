@@ -8,7 +8,8 @@ use ieee.numeric_std.all;
 -- Control bundle bit order (MSB..LSB):
 --   ex1 (6:0) = ALUSrc, InOp, OutOp, MOVS, FlagWrite, CarryWrite, SETC
 --   ex2 (1b)  = CondJump
---   m   (6:0) = MemRead, MemWrite, MemoryOP, StackOp, RET_RTI, CALL, INT
+--   m   (2:0) = binary-encoded memory op (000=NONE, 001=LDD, 010=STD, 011=POP,
+--               100=PUSH, 101=RET/RTI, 110=CALL, 111=INT/HWINT)
 --   wb  (1:0) = RegWrite, MemToReg                (id_ex1, ex1_ex2)
 --   wb  (2:0) = RegWrite, MemToReg, RTI           (ex2_mem, mem_wb)
 --
@@ -101,7 +102,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 3) ID/EX1 (Decode -> EX1): 138 FFs, always enabled
+-- 3) ID/EX1 (Decode -> EX1): 134 FFs, always enabled
 --    Data fields free-run; ex1/ex2/m/wb/hwint cleared on rst_eff or flush.
 ------------------------------------------------------------------------------
 library ieee;
@@ -124,7 +125,7 @@ entity id_ex1_reg is
         hwint_i      : in  std_logic;                      -- HWINT metadata
         ex1_i        : in  std_logic_vector(6 downto 0);   -- EX1 controls
         ex2_i        : in  std_logic;                      -- EX2 control (CondJump)
-        m_i          : in  std_logic_vector(6 downto 0);   -- M controls
+        m_i          : in  std_logic_vector(2 downto 0);   -- M encoded op
         wb_i         : in  std_logic_vector(1 downto 0);   -- WB controls
         read_data1_o : out std_logic_vector(31 downto 0);
         read_data2_o : out std_logic_vector(31 downto 0);
@@ -137,7 +138,7 @@ entity id_ex1_reg is
         hwint_o      : out std_logic;
         ex1_o        : out std_logic_vector(6 downto 0);
         ex2_o        : out std_logic;
-        m_o          : out std_logic_vector(6 downto 0);
+        m_o          : out std_logic_vector(2 downto 0);
         wb_o         : out std_logic_vector(1 downto 0)
     );
 end entity id_ex1_reg;
@@ -183,7 +184,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 4) EX1/EX2 (EX1 -> EX2): 117 FFs, always enabled
+-- 4) EX1/EX2 (EX1 -> EX2): 113 FFs, always enabled
 ------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -203,7 +204,7 @@ entity ex1_ex2_reg is
         func_i         : in  std_logic_vector(2 downto 0);
         hwint_i        : in  std_logic;
         ex2_i          : in  std_logic;                      -- CondJump
-        m_i            : in  std_logic_vector(6 downto 0);
+        m_i            : in  std_logic_vector(2 downto 0);
         wb_i           : in  std_logic_vector(1 downto 0);
         calc_value_o   : out std_logic_vector(31 downto 0);
         read_data1_o   : out std_logic_vector(11 downto 0);
@@ -214,7 +215,7 @@ entity ex1_ex2_reg is
         func_o         : out std_logic_vector(2 downto 0);
         hwint_o        : out std_logic;
         ex2_o          : out std_logic;
-        m_o            : out std_logic_vector(6 downto 0);
+        m_o            : out std_logic_vector(2 downto 0);
         wb_o           : out std_logic_vector(1 downto 0)
     );
 end entity ex1_ex2_reg;
@@ -257,7 +258,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 5) EX2/MEM (EX2 -> MEM): 106 FFs, always enabled, no flush port
+-- 5) EX2/MEM (EX2 -> MEM): 102 FFs, always enabled, no flush port
 ------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -275,7 +276,7 @@ entity ex2_mem_reg is
         d_i          : in  std_logic_vector(2 downto 0);
         func0_i      : in  std_logic;                      -- FUNC[0]
         hwint_i      : in  std_logic;
-        m_i          : in  std_logic_vector(6 downto 0);
+        m_i          : in  std_logic_vector(2 downto 0);
         wb_i         : in  std_logic_vector(2 downto 0);   -- RegWrite, MemToReg, RTI
         calc_value_o : out std_logic_vector(31 downto 0);
         calc_addr_o  : out std_logic_vector(11 downto 0);
@@ -285,7 +286,7 @@ entity ex2_mem_reg is
         d_o          : out std_logic_vector(2 downto 0);
         func0_o      : out std_logic;
         hwint_o      : out std_logic;
-        m_o          : out std_logic_vector(6 downto 0);
+        m_o          : out std_logic_vector(2 downto 0);
         wb_o         : out std_logic_vector(2 downto 0)
     );
 end entity ex2_mem_reg;

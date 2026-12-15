@@ -178,10 +178,10 @@ begin
         alias mem_if_id_pc       : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.if_id_pc : std_logic_vector(11 downto 0) >>;
         alias mem_id_ex1_pc      : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.id_ex1_pc : std_logic_vector(11 downto 0) >>;
         alias mem_id_ex1_ex1     : std_logic_vector(6 downto 0) is << signal .m2_tb.dut_mem.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
-        alias mem_id_ex1_m       : std_logic_vector(6 downto 0) is << signal .m2_tb.dut_mem.id_ex1_m : std_logic_vector(6 downto 0) >>;
+        alias mem_id_ex1_m       : std_logic_vector(2 downto 0) is << signal .m2_tb.dut_mem.id_ex1_m : std_logic_vector(2 downto 0) >>;
         alias mem_ex1_ex2_pc     : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
         alias mem_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
-        alias mem_ex2_mem_m      : std_logic_vector(6 downto 0) is << signal .m2_tb.dut_mem.ex2_mem_m : std_logic_vector(6 downto 0) >>;
+        alias mem_ex2_mem_m      : std_logic_vector(2 downto 0) is << signal .m2_tb.dut_mem.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias mem_fwd_a          : std_logic_vector(1 downto 0) is << signal .m2_tb.dut_mem.fwd_a : std_logic_vector(1 downto 0) >>;
         alias mem_fwd_b          : std_logic_vector(1 downto 0) is << signal .m2_tb.dut_mem.fwd_b : std_logic_vector(1 downto 0) >>;
         alias mem_rf_rd1         : std_logic_vector(31 downto 0) is << signal .m2_tb.dut_mem.rf_read_data1 : std_logic_vector(31 downto 0) >>;
@@ -673,7 +673,7 @@ begin
                     end if;
 
                     -- PUSH FwdB checks in EX1 (qualified by MemWrite=1 so NOP bubbles are ignored)
-                    if mem_id_ex1_m(5) = '1' then
+                    if mem_id_ex1_m = "010" or mem_id_ex1_m = "100" or mem_id_ex1_m = "110" or mem_id_ex1_m = "111" then
                         case mem_id_ex1_pc is
                             when x"06A" => check_fwd("0x06A PUSH 1-slot FwdB", mem_fwd_a, "00", mem_fwd_b, "01");
                             when x"071" => check_fwd("0x071 PUSH 2-slot FwdB", mem_fwd_a, "00", mem_fwd_b, "10");
@@ -683,8 +683,8 @@ begin
                     end if;
 
                     -- Verify exact memory writes (addr + data) & SP progression in EX2/MEM
-                    -- Qualified by MemoryOP=1 (mem_ex2_mem_m(4) = '1') so NOP bubbles are ignored
-                    if mem_ex2_mem_m(4) = '1' then
+                    -- Qualified by MemoryOP=1 (mem_ex2_mem_m /= "000") so NOP bubbles are ignored
+                    if mem_ex2_mem_m /= "000" then
                         case mem_ex2_mem_pc is
                             when x"025" => check_mem_wr("0x025 STD +4",      x"204", x"CAFEBABE");
                             when x"029" => check_mem_wr("0x029 STD -2",      x"1FE", x"12345678");

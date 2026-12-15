@@ -23,7 +23,8 @@ architecture tb of pipeline_regs_tb is
     signal ie_pc_i, ie_pc_o : std_logic_vector(11 downto 0);
     signal ie_a_i, ie_b_i, ie_d_i, ie_f_i, ie_a_o, ie_b_o, ie_d_o, ie_f_o : std_logic_vector(2 downto 0);
     signal ie_hw_i, ie_hw_o, ie_x2_i, ie_x2_o : std_logic;
-    signal ie_x1_i, ie_x1_o, ie_m_i, ie_m_o : std_logic_vector(6 downto 0);
+    signal ie_x1_i, ie_x1_o : std_logic_vector(6 downto 0);
+    signal ie_m_i, ie_m_o   : std_logic_vector(2 downto 0);
     signal ie_wb_i, ie_wb_o : std_logic_vector(1 downto 0);
     -- ---------------- ex1_ex2_reg ----------------
     signal ee_rst, ee_flush : std_logic := '0';
@@ -31,7 +32,7 @@ architecture tb of pipeline_regs_tb is
     signal ee_rd1_i, ee_rd1_o, ee_imm_i, ee_imm_o, ee_pc_i, ee_pc_o : std_logic_vector(11 downto 0);
     signal ee_d_i, ee_d_o, ee_f_i, ee_f_o : std_logic_vector(2 downto 0);
     signal ee_hw_i, ee_hw_o, ee_x2_i, ee_x2_o : std_logic;
-    signal ee_m_i, ee_m_o : std_logic_vector(6 downto 0);
+    signal ee_m_i, ee_m_o : std_logic_vector(2 downto 0);
     signal ee_wb_i, ee_wb_o : std_logic_vector(1 downto 0);
     -- ---------------- ex2_mem_reg ----------------
     signal em_rst : std_logic := '0';
@@ -39,7 +40,7 @@ architecture tb of pipeline_regs_tb is
     signal em_ca_i, em_ca_o, em_pc_i, em_pc_o : std_logic_vector(11 downto 0);
     signal em_ccr_i, em_ccr_o, em_d_i, em_d_o : std_logic_vector(2 downto 0);
     signal em_f0_i, em_f0_o, em_hw_i, em_hw_o : std_logic;
-    signal em_m_i, em_m_o : std_logic_vector(6 downto 0);
+    signal em_m_i, em_m_o : std_logic_vector(2 downto 0);
     signal em_wb_i, em_wb_o : std_logic_vector(2 downto 0);
     -- ---------------- mem_wb_reg ----------------
     signal mw_rst : std_logic := '0';
@@ -314,7 +315,7 @@ begin
             ie_f_i <= fld(n, 17, 3);
             ie_hw_i <= fb(n, 18);
             ie_x1_i <= fld(n, 19, 7); ie_x2_i <= fb(n, 20);
-            ie_m_i <= fld(n, 21, 7); ie_wb_i <= fld(n, 22, 2);
+            ie_m_i <= fld(n, 21, 3); ie_wb_i <= fld(n, 22, 2);
             wait until rising_edge(clk);
             wait for 1 ns;
             -- data fields are never cleared
@@ -330,13 +331,13 @@ begin
                 cmp1("hwint", ie_hw_o, '0', n);
                 cmp("ex1", ie_x1_o, zeros(7), n);
                 cmp1("ex2", ie_x2_o, '0', n);
-                cmp("m", ie_m_o, zeros(7), n);
+                cmp("m", ie_m_o, zeros(3), n);
                 cmp("wb", ie_wb_o, zeros(2), n);
             else
                 cmp1("hwint", ie_hw_o, fb(n, 18), n);
                 cmp("ex1", ie_x1_o, fld(n, 19, 7), n);
                 cmp1("ex2", ie_x2_o, fb(n, 20), n);
-                cmp("m", ie_m_o, fld(n, 21, 7), n);
+                cmp("m", ie_m_o, fld(n, 21, 3), n);
                 cmp("wb", ie_wb_o, fld(n, 22, 2), n);
             end if;
         end loop;
@@ -385,7 +386,7 @@ begin
             ee_imm_i <= fld(n, 33, 12); ee_pc_i <= fld(n, 34, 12);
             ee_d_i <= fld(n, 35, 3); ee_f_i <= fld(n, 36, 3);
             ee_hw_i <= fb(n, 37); ee_x2_i <= fb(n, 38);
-            ee_m_i <= fld(n, 39, 7); ee_wb_i <= fld(n, 40, 2);
+            ee_m_i <= fld(n, 39, 3); ee_wb_i <= fld(n, 40, 2);
             wait until rising_edge(clk);
             wait for 1 ns;
             cmp("calc_value", ee_cv_o, fld(n, 30, 32), n);
@@ -398,12 +399,12 @@ begin
             if clr = '1' then
                 cmp1("hwint", ee_hw_o, '0', n);
                 cmp1("ex2", ee_x2_o, '0', n);
-                cmp("m", ee_m_o, zeros(7), n);
+                cmp("m", ee_m_o, zeros(3), n);
                 cmp("wb", ee_wb_o, zeros(2), n);
             else
                 cmp1("hwint", ee_hw_o, fb(n, 37), n);
                 cmp1("ex2", ee_x2_o, fb(n, 38), n);
-                cmp("m", ee_m_o, fld(n, 39, 7), n);
+                cmp("m", ee_m_o, fld(n, 39, 3), n);
                 cmp("wb", ee_wb_o, fld(n, 40, 2), n);
             end if;
         end loop;
@@ -443,7 +444,7 @@ begin
             em_cv_i <= fld(n, 50, 32); em_ca_i <= fld(n, 51, 12); em_rd2_i <= fld(n, 52, 32);
             em_pc_i <= fld(n, 53, 12); em_ccr_i <= fld(n, 54, 3); em_d_i <= fld(n, 55, 3);
             em_f0_i <= fb(n, 56); em_hw_i <= fb(n, 57);
-            em_m_i <= fld(n, 58, 7); em_wb_i <= fld(n, 59, 3);
+            em_m_i <= fld(n, 58, 3); em_wb_i <= fld(n, 59, 3);
             wait until rising_edge(clk);
             wait for 1 ns;
             cmp("calc_value", em_cv_o, fld(n, 50, 32), n);
@@ -455,11 +456,11 @@ begin
             cmp1("func0", em_f0_o, fb(n, 56), n);
             if r = '1' then
                 cmp1("hwint", em_hw_o, '0', n);
-                cmp("m", em_m_o, zeros(7), n);
+                cmp("m", em_m_o, zeros(3), n);
                 cmp("wb", em_wb_o, zeros(3), n);
             else
                 cmp1("hwint", em_hw_o, fb(n, 57), n);
-                cmp("m", em_m_o, fld(n, 58, 7), n);
+                cmp("m", em_m_o, fld(n, 58, 3), n);
                 cmp("wb", em_wb_o, fld(n, 59, 3), n);
             end if;
         end loop;
@@ -536,9 +537,9 @@ begin
     begin
         wchk("pc_f2_reg in",  W_PF_IN, 13);  wchk("pc_f2_reg out", W_PF_OUT, 13);
         wchk("if_id_reg in",  W_II_IN, 44);  wchk("if_id_reg out", W_II_OUT, 44);
-        wchk("id_ex1_reg in", W_IE_IN, 138); wchk("id_ex1_reg out", W_IE_OUT, 138);
-        wchk("ex1_ex2_reg in", W_EE_IN, 117); wchk("ex1_ex2_reg out", W_EE_OUT, 117);
-        wchk("ex2_mem_reg in", W_EM_IN, 106); wchk("ex2_mem_reg out", W_EM_OUT, 106);
+        wchk("id_ex1_reg in", W_IE_IN, 134); wchk("id_ex1_reg out", W_IE_OUT, 134);
+        wchk("ex1_ex2_reg in", W_EE_IN, 113); wchk("ex1_ex2_reg out", W_EE_OUT, 113);
+        wchk("ex2_mem_reg in", W_EM_IN, 102); wchk("ex2_mem_reg out", W_EM_OUT, 102);
         wchk("mem_wb_reg in", W_MW_IN, 40);  wchk("mem_wb_reg out", W_MW_OUT, 40);
         wchk("pc_f2 address field", pf_pc'length, 12);
         wchk("if_id pc field", ii_pc'length, 12);

@@ -184,7 +184,7 @@ begin
         alias cr_id_ex1_ex1      : std_logic_vector(6 downto 0) is << signal .m3_tb.dut_cr.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
         alias cr_ex1_ex2_pc      : std_logic_vector(11 downto 0) is << signal .m3_tb.dut_cr.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
         alias cr_ex2_mem_pc      : std_logic_vector(11 downto 0) is << signal .m3_tb.dut_cr.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
-        alias cr_ex2_mem_m       : std_logic_vector(6 downto 0) is << signal .m3_tb.dut_cr.ex2_mem_m : std_logic_vector(6 downto 0) >>;
+        alias cr_ex2_mem_m       : std_logic_vector(2 downto 0) is << signal .m3_tb.dut_cr.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias cr_mem_wb_ret      : std_logic is << signal .m3_tb.dut_cr.mem_wb_ret_rti : std_logic >>;
         alias cr_ret_in_pipe     : std_logic is << signal .m3_tb.dut_cr.hdu_inst.ret_rti_in_pipe : std_logic >>;
         alias cr_flush_if_id     : std_logic is << signal .m3_tb.dut_cr.flush_if_id : std_logic >>;
@@ -209,7 +209,7 @@ begin
         alias int_id_ex1_ex1     : std_logic_vector(6 downto 0) is << signal .m3_tb.dut_int.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
         alias int_ex1_ex2_pc     : std_logic_vector(11 downto 0) is << signal .m3_tb.dut_int.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
         alias int_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .m3_tb.dut_int.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
-        alias int_ex2_mem_m      : std_logic_vector(6 downto 0) is << signal .m3_tb.dut_int.ex2_mem_m : std_logic_vector(6 downto 0) >>;
+        alias int_ex2_mem_m      : std_logic_vector(2 downto 0) is << signal .m3_tb.dut_int.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias int_ex2_mem_hwint  : std_logic is << signal .m3_tb.dut_int.ex2_mem_hwint : std_logic >>;
         alias int_mem_wb_ret     : std_logic is << signal .m3_tb.dut_int.mem_wb_ret_rti : std_logic >>;
         alias int_wb_rti         : std_logic is << signal .m3_tb.dut_int.wb_rti : std_logic >>;
@@ -549,7 +549,7 @@ begin
 
             while not saw_hlt and cycles < 250 loop
                 -- Pre-edge checks in MEM / WB / IF-ID
-                if cr_ex2_mem_m(4) = '1' then
+                if cr_ex2_mem_m /= "000" then
                     case cr_ex2_mem_pc is
                         when x"02B" =>
                             check_bit("0x02B CALL1 we", cr_mem_write_en, '1');
@@ -686,7 +686,7 @@ begin
                 elsif not hw2_armed and int_pc_f2 = x"052" and int_f2_flush = '0' then
                     intr_int <= '1';
                     hw2_armed := true;
-                elsif not hw3_armed and int_ex2_mem_pc = x"05B" and int_ex2_mem_m(4) = '1' then
+                elsif not hw3_armed and int_ex2_mem_pc = x"05B" and int_ex2_mem_m /= "000" then
                     intr_int <= '1';
                     hw3_armed := true;
                 elsif not hw4_armed and int_if_id_pc = x"066" and int_imm32_valid = '1' then
@@ -703,7 +703,7 @@ begin
                 end if;
 
                 -- Check INT0 / INT1 / HWINT stack pushes in EX2/MEM
-                if int_ex2_mem_m(4) = '1' then
+                if int_ex2_mem_m /= "000" then
                     if int_ex2_mem_pc = x"02C" then
                         check_bit("0x02C INT0 we", int_mem_write_en, '1');
                         check_slv12("0x02C INT0 addr", int_mem_addr_muxed, x"FFF");
