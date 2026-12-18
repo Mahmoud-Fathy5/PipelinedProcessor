@@ -3,7 +3,7 @@ use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
 entity register_file is
-    port (
+    port(
         clk        : in  std_logic;
         rst        : in  std_logic;
         reg_write  : in  std_logic;
@@ -17,20 +17,20 @@ entity register_file is
 end entity register_file;
 
 architecture rtl of register_file is
-    type reg_array_t is array (0 to 7) of std_logic_vector(31 downto 0);
+    type   reg_array_t is array (0 to 7) of std_logic_vector(31 downto 0);
     signal regs        : reg_array_t;
     signal regs_b      : reg_array_t;
     signal reg_written : std_logic_vector(7 downto 0);
     signal raw_data1   : std_logic_vector(31 downto 0);
     signal raw_data2   : std_logic_vector(31 downto 0);
 
-    attribute ramstyle : string;
+    attribute ramstyle           : string;
     attribute ramstyle of regs   : signal is "MLAB, no_rw_check";
     attribute ramstyle of regs_b : signal is "MLAB, no_rw_check";
 begin
 
     -- Dual-MLAB write on falling_edge(clk) (no reset so Quartus infers MLAB LUTRAM)
-    ram_write_proc: process(clk)
+    ram_write_proc : process(clk)
     begin
         if falling_edge(clk) then
             if reg_write = '1' then
@@ -41,7 +41,7 @@ begin
     end process ram_write_proc;
 
     -- 8-bit async active-low reset mask tracking which registers have been written since reset
-    written_mask_proc: process(clk, rst)
+    written_mask_proc : process(clk, rst)
     begin
         if rst = '0' then
             reg_written <= (others => '0');
