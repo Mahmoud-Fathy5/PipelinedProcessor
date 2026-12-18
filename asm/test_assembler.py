@@ -918,5 +918,71 @@ class TestRobustnessFixes(unittest.TestCase):
             self.assertEqual(proc.returncode, 2)
 
 
+class TestHexDefaultMode(unittest.TestCase):
+    """Test --hex / default_hex=True mode for official TestCases/*.asm."""
+
+    def test_hex_org_vectors_immediates_shifts_and_offsets(self) -> None:
+        src = "\n".join([
+            ".ORG 0",
+            "200",
+            ".ORG 1",
+            "0C00",
+            ".ORG 2",
+            "800",
+            ".ORG 3",
+            "0A00",
+            ".ORG 200",
+            "LDM R3, FFFC",
+            "LDM R4, F322",
+            "LDM R1, 07F5",
+            "SHL R2, 0F",
+            "STD R2, 50(R0)",
+            "ADD R4, R1, R4",
+        ])
+        mem, _ = assembler.assemble_source(src, default_hex=True)
+        self.assertEqual(mem[0], 0x200)
+        self.assertEqual(mem[1], 0x0C00)
+        self.assertEqual(mem[2], 0x800)
+        self.assertEqual(mem[3], 0x0A00)
+        self.assertEqual(mem[0x201], 0x0000FFFC)
+        self.assertEqual(mem[0x203], 0x0000F322)
+        self.assertEqual(mem[0x205], 0x000007F5)
+        self.assertEqual(mem[0x207], 0x0F)
+        self.assertEqual(mem[0x209], 0x50)
+        # ADD must be parsed as an instruction, not bare hex word 0xADD
+        self.assertEqual(
+            mem[0x20A],
+            expected_word1_from_bits("00100", "001", "100", "100", "0", "0", "0", "000"),
+        )
+
+    def test_defined_hex_looking_label_takes_precedence(self) -> None:
+        src = "\n".join([
+            ".ORG 200",
+            "dead:",
+            "NOP",
+            "JMP dead",
+        ])
+        mem, symbols = assembler.assemble_source(src, default_hex=True)
+        self.assertEqual(symbols["dead"], 0x200)
+        self.assertEqual(mem[0x202], 0x200)
+
+    def test_cli_hex_official_testcases(self) -> None:
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        asm_script = os.path.join(repo_root, "asm", "assembler.py")
+        tc_dir = os.path.join(repo_root, "TestCases", "TestCases")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name in ("OneOperand", "TwoOperand", "Memory", "Branch"):
+                in_asm = os.path.join(tc_dir, f"{name}.asm")
+                out_mem = os.path.join(tmpdir, f"{name}.mem")
+                proc = subprocess.run(
+                    [sys.executable, asm_script, "--hex", in_asm, out_mem],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, msg=f"{name}: {proc.stderr}")
+                self.assertTrue(os.path.isfile(out_mem))
+
+
 if __name__ == "__main__":
     unittest.main()

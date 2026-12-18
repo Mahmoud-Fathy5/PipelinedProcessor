@@ -67,6 +67,9 @@ _MEM_OPERAND_RE = re.compile(r"^([^\s()]+)\s*\(\s*([A-Za-z0-9_]+)\s*\)$")
 _INT_LITERAL_RE = re.compile(
     r"^[+-]?(?:0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9]+)$"
 )
+_HEX_LITERAL_RE = re.compile(
+    r"^[+-]?(?:0[xX][0-9A-Fa-f]+|0[bB][01]+|[0-9A-Fa-f]+)$"
+)
 _ASCII_DIGITS = "0123456789"
 
 
@@ -177,15 +180,18 @@ def strip_comment(line: str) -> str:
     return line
 
 
-def parse_int_literal(token: str, line_num: int, raw_line: str) -> int:
-    """Parse an ASCII decimal, 0x-hex, or 0b-binary signed integer literal.
+def parse_int_literal(
+    token: str, line_num: int, raw_line: str, default_hex: bool = False
+) -> int:
+    """Parse an ASCII decimal (or hex when default_hex=True), 0x-hex, or 0b-binary signed integer literal.
 
     Assembly operands are stripped by the lexer before this helper is called;
     the token itself must contain no surrounding or internal whitespace.
     """
     if not token.strip():
         raise AssemblerError(line_num, "Empty numeric literal", raw_line)
-    if not _INT_LITERAL_RE.match(token):
+    pattern = _HEX_LITERAL_RE if default_hex else _INT_LITERAL_RE
+    if not pattern.match(token):
         raise AssemblerError(
             line_num, f"Invalid integer literal '{token}'", raw_line
         )
@@ -204,7 +210,7 @@ def parse_int_literal(token: str, line_num: int, raw_line: str) -> int:
         elif lower.startswith("0b"):
             value = int(lower[2:], 2)
         else:
-            value = int(body, 10)
+            value = int(body, 16 if default_hex else 10)
     except ValueError as exc:
         # E.g. a decimal literal beyond Python's int<->str digit limit.
         raise AssemblerError(
@@ -214,15 +220,18 @@ def parse_int_literal(token: str, line_num: int, raw_line: str) -> int:
     return sign * value
 
 
-def is_numeric_token(token: str) -> bool:
+def is_numeric_token(token: str, default_hex: bool = False) -> bool:
     """Return True if token looks like an integer literal rather than a symbol.
 
-    Only ASCII digits count; non-ASCII digits (which ``str.isdigit`` and
-    ``int()`` accept) are routed to label validation and rejected there.
+    Only ASCII digits count (or ASCII hex digits when default_hex=True);
+    non-ASCII digits (which ``str.isdigit`` and ``int()`` accept) are routed
+    to label validation and rejected there.
     """
     text = token.strip()
     if not text:
         return False
+    if default_hex:
+        return bool(_HEX_LITERAL_RE.match(text))
     if text[0] in ("+", "-"):
         return len(text) > 1 and text[1] in _ASCII_DIGITS
     return text[0] in _ASCII_DIGITS
@@ -246,10 +255,22 @@ def resolve_value_or_symbol(
     line_num: int,
     raw_line: str,
     allow_symbol: bool = True,
+    default_hex: bool = False,
 ) -> int:
     """Resolve an integer literal or (when allowed) a symbolic label."""
     text = token.strip()
-    if is_numeric_token(text):
+    if default_hex:
+        if allow_symbol and text in symbols:
+            return symbols[text]
+        if text.upper() in REGISTER_MAP:
+            raise AssemblerError(
+                line_num,
+                f"Expected immediate or label, got register '{token}'",
+                raw_line,
+            )
+        if is_numeric_token(text, default_hex=True):
+            return parse_int_literal(text, line_num, raw_line, default_hex=True)
+    elif is_numeric_token(text):
         return parse_int_literal(text, line_num, raw_line)
 
     if not allow_symbol:
@@ -374,7 +395,9 @@ def encode_word2(value: int) -> int:
     return value & 0xFFFFFFFF
 
 
-def first_pass(lines: Sequence[str]) -> Tuple[List[ParsedItem], Dict[str, int]]:
+def first_pass(
+    lines: Sequence[str], default_hex: bool = False
+) -> Tuple[List[ParsedItem], Dict[str, int]]:
     """Pass 1: Parse lines, process `.org`, track addresses, build symbol table."""
     items: List[ParsedItem] = []
     symbols: Dict[str, int] = {}
@@ -453,7 +476,9 @@ def first_pass(lines: Sequence[str]) -> Tuple[List[ParsedItem], Dict[str, int]]:
                 raise AssemblerError(
                     line_num, "'.org' directive takes exactly one address operand", raw_line
                 )
-            target_addr = parse_int_literal(ops[0], line_num, raw_line)
+            target_addr = parse_int_literal(
+                ops[0], line_num, raw_line, default_hex=default_hex
+            )
             validate_range(target_addr, 0, MAX_ADDR, ".org address", line_num, raw_line)
             pc = target_addr
             continue
@@ -492,47 +517,47 @@ def first_pass(lines: Sequence[str]) -> Tuple[List[ParsedItem], Dict[str, int]]:
             pc += word_count
             continue
 
-        # Bare numeric word (commonly used after .org 0..3 for vectors/data).
-        if is_numeric_token(head):
-            if rest.strip():
-                raise AssemblerError(
-                    line_num,
-                    f"Unexpected tokens after data word '{head}'",
-                    raw_line,
-                )
-            if pc in occupied:
-                raise AssemblerError(
-                    line_num,
-                    f"Memory address 0x{pc:03X} ({pc}) already occupied",
-                    raw_line,
-                )
-            if pc > MAX_ADDR:
-                raise AssemblerError(
-                    line_num,
-                    f"Address {pc} exceeds memory depth {MEMORY_DEPTH}",
-                    raw_line,
-                )
-            occupied.add(pc)
-            items.append(
-                ParsedItem(
-                    line_num=line_num,
-                    raw_line=raw_line,
-                    address=pc,
-                    kind="WORD",
-                    mnemonic=".WORD",
-                    operands=(head,),
-                    word_count=1,
-                )
-            )
-            pc += 1
-            continue
-
         if head_upper.startswith("."):
             raise AssemblerError(
                 line_num, f"Unsupported directive '{head}'", raw_line
             )
 
         if head_upper not in ISA_SPECS:
+            # Bare numeric word (commonly used after .org 0..3 for vectors/data).
+            # Checked AFTER ISA_SPECS so mnemonics like ADD are not parsed as hex.
+            if is_numeric_token(head, default_hex=default_hex):
+                if rest.strip():
+                    raise AssemblerError(
+                        line_num,
+                        f"Unexpected tokens after data word '{head}'",
+                        raw_line,
+                    )
+                if pc in occupied:
+                    raise AssemblerError(
+                        line_num,
+                        f"Memory address 0x{pc:03X} ({pc}) already occupied",
+                        raw_line,
+                    )
+                if pc > MAX_ADDR:
+                    raise AssemblerError(
+                        line_num,
+                        f"Address {pc} exceeds memory depth {MEMORY_DEPTH}",
+                        raw_line,
+                    )
+                occupied.add(pc)
+                items.append(
+                    ParsedItem(
+                        line_num=line_num,
+                        raw_line=raw_line,
+                        address=pc,
+                        kind="WORD",
+                        mnemonic=".WORD",
+                        operands=(head,),
+                        word_count=1,
+                    )
+                )
+                pc += 1
+                continue
             raise AssemblerError(
                 line_num, f"Invalid or unsupported opcode '{head}'", raw_line
             )
@@ -584,7 +609,7 @@ def _expect_operand_count(
 
 
 def encode_instruction(
-    item: ParsedItem, symbols: Dict[str, int]
+    item: ParsedItem, symbols: Dict[str, int], default_hex: bool = False
 ) -> List[int]:
     """Encode a single parsed instruction into 1 or 2 32-bit words."""
     spec = ISA_SPECS[item.mnemonic]
@@ -648,7 +673,9 @@ def encode_instruction(
         _expect_operand_count(item, 3)
         reg_d = parse_register(item.operands[0], ln, raw)
         reg_a = parse_register(item.operands[1], ln, raw)
-        imm = resolve_value_or_symbol(item.operands[2], symbols, ln, raw)
+        imm = resolve_value_or_symbol(
+            item.operands[2], symbols, ln, raw, default_hex=default_hex
+        )
         validate_range(imm, INT32_MIN, UINT32_MAX, "Immediate", ln, raw)
         return [
             encode_word1(spec.opcode, spec.func, reg_a=reg_a, reg_d=reg_d),
@@ -659,7 +686,7 @@ def encode_instruction(
         _expect_operand_count(item, 2)
         reg = parse_register(item.operands[0], ln, raw)
         shift_amt = resolve_value_or_symbol(
-            item.operands[1], symbols, ln, raw, allow_symbol=False
+            item.operands[1], symbols, ln, raw, allow_symbol=False, default_hex=default_hex
         )
         validate_range(shift_amt, SHIFT_MIN, SHIFT_MAX, "Shift amount", ln, raw)
         return [
@@ -670,7 +697,9 @@ def encode_instruction(
     if form == SyntaxForm.R_D_IMM32:
         _expect_operand_count(item, 2)
         reg_d = parse_register(item.operands[0], ln, raw)
-        imm = resolve_value_or_symbol(item.operands[1], symbols, ln, raw)
+        imm = resolve_value_or_symbol(
+            item.operands[1], symbols, ln, raw, default_hex=default_hex
+        )
         validate_range(imm, INT32_MIN, UINT32_MAX, "Immediate", ln, raw)
         return [
             encode_word1(spec.opcode, spec.func, reg_d=reg_d),
@@ -681,7 +710,9 @@ def encode_instruction(
         _expect_operand_count(item, 2)
         reg_d = parse_register(item.operands[0], ln, raw)
         off_tok, reg_base = parse_memory_operand(item.operands[1], ln, raw)
-        offset = resolve_value_or_symbol(off_tok, symbols, ln, raw)
+        offset = resolve_value_or_symbol(
+            off_tok, symbols, ln, raw, default_hex=default_hex
+        )
         validate_range(offset, OFFSET12_MIN, OFFSET12_MAX, "Memory offset", ln, raw)
         return [
             encode_word1(spec.opcode, spec.func, reg_a=reg_base, reg_d=reg_d),
@@ -692,7 +723,9 @@ def encode_instruction(
         _expect_operand_count(item, 2)
         reg_data = parse_register(item.operands[0], ln, raw)
         off_tok, reg_base = parse_memory_operand(item.operands[1], ln, raw)
-        offset = resolve_value_or_symbol(off_tok, symbols, ln, raw)
+        offset = resolve_value_or_symbol(
+            off_tok, symbols, ln, raw, default_hex=default_hex
+        )
         validate_range(offset, OFFSET12_MIN, OFFSET12_MAX, "Memory offset", ln, raw)
         return [
             encode_word1(spec.opcode, spec.func, reg_a=reg_base, reg_b=reg_data),
@@ -701,7 +734,9 @@ def encode_instruction(
 
     if form == SyntaxForm.TARGET_IMM12:
         _expect_operand_count(item, 1)
-        target = resolve_value_or_symbol(item.operands[0], symbols, ln, raw)
+        target = resolve_value_or_symbol(
+            item.operands[0], symbols, ln, raw, default_hex=default_hex
+        )
         validate_range(target, 0, MAX_ADDR, "Branch/jump target", ln, raw)
         return [
             encode_word1(spec.opcode, spec.func),
@@ -711,7 +746,7 @@ def encode_instruction(
     if form == SyntaxForm.INT_INDEX:
         _expect_operand_count(item, 1)
         index = resolve_value_or_symbol(
-            item.operands[0], symbols, ln, raw, allow_symbol=False
+            item.operands[0], symbols, ln, raw, allow_symbol=False, default_hex=default_hex
         )
         validate_range(index, 0, 1, "Interrupt index", ln, raw)
         return [
@@ -722,7 +757,7 @@ def encode_instruction(
 
 
 def second_pass(
-    items: Sequence[ParsedItem], symbols: Dict[str, int]
+    items: Sequence[ParsedItem], symbols: Dict[str, int], default_hex: bool = False
 ) -> Dict[int, int]:
     """Pass 2: Resolve symbolic labels and encode every item into 32-bit words."""
     memory: Dict[int, int] = {}
@@ -730,7 +765,11 @@ def second_pass(
     for item in items:
         if item.kind == "WORD":
             val = resolve_value_or_symbol(
-                item.operands[0], symbols, item.line_num, item.raw_line
+                item.operands[0],
+                symbols,
+                item.line_num,
+                item.raw_line,
+                default_hex=default_hex,
             )
             validate_range(
                 val, INT32_MIN, UINT32_MAX, "32-bit word", item.line_num, item.raw_line
@@ -738,27 +777,31 @@ def second_pass(
             memory[item.address] = encode_word2(val)
             continue
 
-        words = encode_instruction(item, symbols)
+        words = encode_instruction(item, symbols, default_hex=default_hex)
         for offset, word in enumerate(words):
             memory[item.address + offset] = word
 
     return memory
 
 
-def assemble_lines(lines: Sequence[str]) -> Tuple[Dict[int, int], Dict[str, int]]:
+def assemble_lines(
+    lines: Sequence[str], default_hex: bool = False
+) -> Tuple[Dict[int, int], Dict[str, int]]:
     """Run two-pass assembly on source lines, returning `(memory_map, symbols)`."""
-    items, symbols = first_pass(lines)
-    memory = second_pass(items, symbols)
+    items, symbols = first_pass(lines, default_hex=default_hex)
+    memory = second_pass(items, symbols, default_hex=default_hex)
     return memory, symbols
 
 
-def assemble_source(source: str) -> Tuple[Dict[int, int], Dict[str, int]]:
+def assemble_source(
+    source: str, default_hex: bool = False
+) -> Tuple[Dict[int, int], Dict[str, int]]:
     """Assemble full source text into `(memory_map, symbols)`."""
     # Split only on \\n / \\r\\n / \\r.  ``str.splitlines`` would also split on
     # \\v, \\f, \\x85, \\u2028/\\u2029 etc., silently turning text after such a
     # character inside a comment into a new source line.
     normalized = source.replace("\r\n", "\n").replace("\r", "\n")
-    return assemble_lines(normalized.split("\n"))
+    return assemble_lines(normalized.split("\n"), default_hex=default_hex)
 
 
 def build_dense_image(
@@ -902,13 +945,14 @@ def assemble_file(
     output_path: str,
     output_format: Optional[str] = None,
     depth: Optional[int] = None,
+    default_hex: bool = False,
 ) -> Tuple[Dict[int, int], Dict[str, int]]:
     """Read `.asm` from `input_path` and write assembled output to `output_path`."""
     with open(input_path, "r", encoding="utf-8-sig") as fh:
         source = fh.read()
 
     fmt = infer_output_format(output_path, output_format)
-    memory, symbols = assemble_source(source)
+    memory, symbols = assemble_source(source, default_hex=default_hex)
     rendered = render_output(memory, fmt, depth=depth)
 
     out_dir = os.path.dirname(os.path.abspath(output_path))
@@ -951,6 +995,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print resolved symbol table to stdout",
     )
+    parser.add_argument(
+        "--hex",
+        action="store_true",
+        help="Interpret unprefixed integer literals as hexadecimal (for official TestCases/*.asm)",
+    )
     return parser
 
 
@@ -970,6 +1019,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.output,
             output_format=args.format,
             depth=args.depth,
+            default_hex=args.hex,
         )
     except (AssemblerError, OSError, ValueError) as exc:
         print(f"Assembly failed: {exc}", file=sys.stderr)
