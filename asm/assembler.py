@@ -89,7 +89,8 @@ class SyntaxForm(Enum):
     R_D_ONLY = auto()         # IN, POP (D = Rdst)
     R_B_ONLY = auto()         # OUT, PUSH (B = Rsrc)
     R_AD_SAME = auto()        # NOT, INC (A = D = Rdst)
-    R_B_D = auto()            # MOV, SWAP (B = Rsrc, D = Rdst)
+    R_B_D = auto()            # SWAP (B = Rsrc, D = Rdst)
+    R_D_B = auto()            # MOV (D = Rdst, B = Rsrc)
     R_A_B = auto()            # CMP (A = Rsrc1, B = Rsrc2)
     R_D_A_B = auto()          # ADD, SUB, AND (D = Rdst, A = Rsrc1, B = Rsrc2)
     R_D_A_IMM32 = auto()      # IADD (D = Rdst, A = Rsrc, Word2 = imm32)
@@ -124,7 +125,7 @@ ISA_SPECS: Dict[str, InstructionSpec] = {
     "IN":   InstructionSpec("IN",   0b00001, 0b111, 1, SyntaxForm.R_D_ONLY),
 
     # Two-operand & three-operand ALU
-    "MOV":  InstructionSpec("MOV",  0b00100, 0b111, 1, SyntaxForm.R_B_D),
+    "MOV":  InstructionSpec("MOV",  0b00100, 0b111, 1, SyntaxForm.R_D_B),
     "SWAP": InstructionSpec("SWAP", 0b00110, 0b111, 1, SyntaxForm.R_B_D),
     "CMP":  InstructionSpec("CMP",  0b00101, 0b001, 1, SyntaxForm.R_A_B),
     "ADD":  InstructionSpec("ADD",  0b00100, 0b000, 1, SyntaxForm.R_D_A_B),
@@ -610,9 +611,17 @@ def encode_instruction(
         reg = parse_register(item.operands[0], ln, raw)
         return [encode_word1(spec.opcode, spec.func, reg_a=reg, reg_d=reg)]
 
+    if form == SyntaxForm.R_D_B:
+        # MOV Rdst, Rsrc (matches docs/Architecture_Project_F26.md & docs/instructions.md):
+        # first operand is D/dest, second is B/source.
+        _expect_operand_count(item, 2)
+        reg_d = parse_register(item.operands[0], ln, raw)
+        reg_b = parse_register(item.operands[1], ln, raw)
+        return [encode_word1(spec.opcode, spec.func, reg_b=reg_b, reg_d=reg_d)]
+
     if form == SyntaxForm.R_B_D:
-        # MOV/SWAP order per docs/instructions.md §1.2: ``MOV Rsrc, Rdst``
-        # (and likewise SWAP) -- first operand is B/source, second is D/dest.
+        # SWAP Rsrc, Rdst per docs/instructions.md §1.2:
+        # first operand is B/source, second is D/dest.
         _expect_operand_count(item, 2)
         reg_b = parse_register(item.operands[0], ln, raw)
         reg_d = parse_register(item.operands[1], ln, raw)

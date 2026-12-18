@@ -65,9 +65,9 @@ Every instruction uses the same first-word layout (see section 2.1):
 | OUT Rsrc | 1 | `00001` | - | Rsrc | - | `000` |
 | IN Rdst | 1 | `00001` | - | - | Rdst | `111` |
 | **Two Operands** | | | | | | |
-| MOV Rsrc, Rdst | 1 | `00100` | - | Rsrc | Rdst | `111` |
+| MOV Rdst, Rsrc | 1 | `00100` | - | Rsrc | Rdst | `111` |
 | SWAP Rsrc, Rdst | 1 | `00110` | - | Rsrc | Rdst | `111` |
-| MOVS Rsrc, Rdst (internal) | 1 | `00111` | - | Rsrc | Rdst | `111` |
+| MOVS Rdst, Rsrc (internal) | 1 | `00111` | - | Rsrc | Rdst | `111` |
 | CMP Rsrc1, Rsrc2 | 1 | `00101` | Rsrc1 | Rsrc2 | - | `001` |
 | **Three Operands** | | | | | | |
 | ADD Rdst, Rsrc1, Rsrc2 | 1 | `00100` | Rsrc1 | Rsrc2 | Rdst | `000` |
@@ -298,7 +298,7 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 - **Flush / bubble:** a bubble is all-zero control, the same as NOP, so flush = clearing the control bits of the pipeline register (`EX2/MEM` and `MEM/WB` only flush on `RST`, and `MEM/WB.Enable = '1'` permanently so synchronous M10K `Mem.ReadData` stays in lockstep without a redundant 32-bit `MEM/WB` data register — intentionally asymmetric with 2-stage Fetch `F1+F2→IF/ID`, where `IF/ID` must freeze/isolate `EX2/MEM.MemoryOP`).
 - **WB / RegFile half-cycle timing & RTI PC slice:** `RegFile` writes on `falling_edge(clk)` and reads combinationally into `ID/EX1` ("write in 1st half, read in 2nd half"), resolving the 4-instruction WB-to-ID read-after-write hazard without bypass MUXes; on `RTI`/`RET`/Reset, 12-bit `PC[11:0]` loads `Mem.ReadData[11:0]` directly (automatically ignoring `CCR` in `[31:29]` while `MEM/WB.RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`; zero-extend only if widening to 32 bits).
 - **Global Reset (`RST_FSM` `Wait_M0 → Load_PC → RUN`):** Because synchronous M10K `Mem` takes 1 clock edge from `Mem.Address = 0` to `Mem.ReadData = M[0]`, `RST_FSM` extends any external `reset` pulse (`rst = '0'` in VHDL) across 2 clock edges (`Wait_M0` holds `Mem.Address = 0` so `Mem` reads `M[0]`, then `Load_PC` keeps `RST_eff = 1` so synchronous-load `PC` latches `M[0]` via `MUX[wZ-274]` while `F2_Flush = 1` discards `M[0]` before execution starts at `M[M[0]]`).
-- **SWAP:** `SWAP Rsrc, Rdst` executes as `MOV Rsrc, Rdst` on cycle 1 while `MUX[-103]` injects `MOVS Rdst, Rsrc` (opcode `00111`, B and D fields exchanged from `IF/ID`) into `IF/ID` for cycle 2. MOVS reads the old value of Rdst without ALU-to-ALU forwarding from the MOV, and the front end re-fetches `PC_F2` unless `F2_invalid = 1` (where `Flush_IF_ID` is gated with `NOT IS_SWP?` so `MOVS` enters `IF/ID` seamlessly).
+- **SWAP:** `SWAP Rsrc, Rdst` executes as `MOV Rdst, Rsrc` on cycle 1 while `MUX[-103]` injects `MOVS Rsrc, Rdst` (opcode `00111`, B and D fields exchanged from `IF/ID`) into `IF/ID` for cycle 2. MOVS reads the old value of Rdst without ALU-to-ALU forwarding from the MOV, and the front end re-fetches `PC_F2` unless `F2_invalid = 1` (where `Flush_IF_ID` is gated with `NOT IS_SWP?` so `MOVS` enters `IF/ID` seamlessly).
 
 ## 6. Encoding Examples
 
@@ -306,7 +306,7 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 | --- | --- | --- |
 | `NOP` | `0x00000000` | - |
 | `ADD R3, R1, R2` | `0x214C0000` (`00100 001 010 011 ...000`) | - |
-| `MOVS R2, R1` (Rsrc = R2, Rdst = R1) | `0x38440007` | - |
+| `MOVS R1, R2` (Rdst = R1, Rsrc = R2) | `0x38440007` | - |
 | `LDD R2, 5(R1)` | `0xC1080000` | `0x00000005` |
 | `STD R4, 8(R5)` | `0xC5800001` | `0x00000008` |
 | `JMP 0x100` | `0xE0000006` | `0x00000100` |

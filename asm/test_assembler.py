@@ -57,7 +57,7 @@ class TestAll29InstructionsBitExact(unittest.TestCase):
             ("INC R5",           [expected_word1_from_bits("00100", "101", "000", "101", "0", "0", "0", "010")], 0),
             ("OUT R3",           [expected_word1_from_bits("00001", "000", "011", "000", "0", "0", "0", "000")], 0),
             ("IN R4",            [expected_word1_from_bits("00001", "000", "000", "100", "0", "0", "0", "111")], 0),
-            ("MOV R2, R1",       [expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")], 0),
+            ("MOV R1, R2",       [expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")], 0),
             ("SWAP R6, R7",      [expected_word1_from_bits("00110", "000", "110", "111", "0", "0", "0", "111")], 0),
             ("CMP R1, R7",       [expected_word1_from_bits("00101", "001", "111", "000", "0", "0", "0", "001")], 0),
             ("ADD R3, R1, R2",   [0x214C0000], 0),  # Explicit example from docs/instructions.md
@@ -122,6 +122,15 @@ class TestAll29InstructionsBitExact(unittest.TestCase):
                 mem_pop[0],
                 expected_word1_from_bits("01000", "000", "000", reg_bits, "0", "0", "0", "000"),
             )
+
+    def test_mov_dst_first_operand_order(self) -> None:
+        mem_1_2, _ = assembler.assemble_source("MOV R1, R2")
+        mem_2_1, _ = assembler.assemble_source("MOV R2, R1")
+        expected_1_2 = expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")
+        expected_2_1 = expected_word1_from_bits("00100", "000", "001", "010", "0", "0", "0", "111")
+        self.assertEqual(mem_1_2[0], expected_1_2)
+        self.assertEqual(mem_2_1[0], expected_2_1)
+        self.assertNotEqual(mem_1_2[0], mem_2_1[0])
 
 
 class TestImmediatesOffsetsAndBoundaries(unittest.TestCase):

@@ -300,7 +300,7 @@
 \node[font=\tiny\ttfamily,anchor=north west,inner sep=1pt] at (10.00,-0.04) {2};
 \node[font=\tiny\ttfamily,anchor=north east,inner sep=1pt] at (11.4,-0.04) {0};
 \end{tikzpicture} \\ \hline
-\makecell{\texttt{MOV Rsrc, Rdst}} &
+\makecell{\texttt{MOV Rdst, Rsrc}} &
 \begin{tikzpicture}[x=1cm,y=1cm]
 \fill[bitbg] (0,0) rectangle (11.4,0.44);
 \node[font=\scriptsize\ttfamily] at (0.72,0.22) {00100};
@@ -1139,7 +1139,7 @@
 \rowcolor{white}\texttt{INC Rdst} & \texttt{00100} & 0 & \texttt{010} & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
 \rowcolor{ice}\texttt{OUT Rsrc} & \texttt{00001} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
 \rowcolor{white}\texttt{IN Rdst} & \texttt{00001} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
-\rowcolor{ice}\texttt{MOV Rsrc, Rdst} & \texttt{00100} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
+\rowcolor{ice}\texttt{MOV Rdst, Rsrc} & \texttt{00100} & 0 & \texttt{111} & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
 \rowcolor{white}\texttt{SWAP Rsrc, Rdst} & \texttt{00110} & 0 & \texttt{111} & 0 & 1 & 0 & 0 & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
 \rowcolor{ice}\texttt{CMP Rsrc1, Rsrc2} & \texttt{00101} & 0 & \texttt{001} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\ \hline
 \rowcolor{white}\texttt{ADD Rdst, Rsrc1, Rsrc2} & \texttt{00100} & 0 & \texttt{000} & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 1 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 & 0 \\ \hline
