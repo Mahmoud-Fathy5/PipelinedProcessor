@@ -34,7 +34,7 @@ add wave -label IF_ID_PC -radix hex /processor_tb/dut/if_id_pc
 add wave -label IF_ID_Instr -radix hex /processor_tb/dut/if_id_instr
 add wave -label ID_EX1_PC -radix hex /processor_tb/dut/id_ex1_pc
 add wave -label EX1_EX2_PC -radix hex /processor_tb/dut/ex1_ex2_pc
-add wave -label EX2_MEM_PC -radix hex /processor_tb/dut/ex2_mem_pc
+add wave -label EX2_MEM_CalcAddr -radix hex /processor_tb/dut/ex2_mem_calc_addr
 add wave -label MemAddr -radix hex /processor_tb/dut/mem_addr_muxed
 add wave -label MemRead /processor_tb/dut/mem_read_en
 add wave -label MemWrite /processor_tb/dut/mem_write_en

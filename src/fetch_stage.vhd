@@ -49,18 +49,16 @@ architecture rtl of fetch_stage is
     signal pc_q       : std_logic_vector(11 downto 0);
     signal pc_next    : std_logic_vector(11 downto 0);
     signal pc_en      : std_logic;
+    signal sel_mem_pc : std_logic;
     signal f2_invalid : std_logic;
-    signal demux_inst : std_logic_vector(31 downto 0);
-    signal mux_hwint  : std_logic_vector(31 downto 0);
     signal movs_word  : std_logic_vector(31 downto 0);
-    signal mux_swp    : std_logic_vector(31 downto 0);
 begin
 
-    -- PC next priority MUX: RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1
-    pc_next <= mem_read_data(11 downto 0) when rst_eff = '1' else
+    -- Collapsed 4:1 PC next priority MUX (preserves RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1)
+    -- Note: ret_target equals mem_read_data(11 downto 0)
+    sel_mem_pc <= rst_eff or ((not cond_jump) and (mem_wb_ret or uncond_jump_call));
+    pc_next <= mem_read_data(11 downto 0) when sel_mem_pc = '1' else
                cond_target                when cond_jump = '1' else
-               ret_target                 when mem_wb_ret = '1' else
-               mem_read_data(11 downto 0) when uncond_jump_call = '1' else
                pc_f2                      when refetch = '1' else
                std_logic_vector(unsigned(pc_q) + 1);
 
@@ -97,16 +95,14 @@ begin
     f2_invalid     <= mem_wb_mem_op or f2_flush;
     f2_invalid_out <= f2_invalid;
 
-    -- F2 chain: 1. DEMUX[b-35] -> 2. MUX[-399] -> 3. MOVS + MUX[-103] -> 4. Mux[Z-82]
+    -- Flattened F2 instruction MUX (preserves flush_if_id > is_swp > inject_hwint > imm32_valid > mem_read_data)
     f2_imm32_out <= mem_read_data;
-    demux_inst   <= (others => '0') when imm32_valid = '1' else mem_read_data;
+    movs_word    <= "00111" & "000" & if_id_instr(20 downto 18) & if_id_instr(23 downto 21)
+                    & "000000000000000" & "111";
 
-    mux_hwint <= HWINT_CONST when inject_hwint = '1' else demux_inst;
-
-    movs_word <= "00111" & "000" & if_id_instr(20 downto 18) & if_id_instr(23 downto 21)
-                 & "000000000000000" & "111";
-    mux_swp   <= movs_word when is_swp = '1' else mux_hwint;
-
-    f2_inst_out <= (others => '0') when flush_if_id = '1' else mux_swp;
+    f2_inst_out <= movs_word       when (flush_if_id = '0' and is_swp = '1') else
+                   HWINT_CONST     when (flush_if_id = '0' and is_swp = '0' and inject_hwint = '1') else
+                   (others => '0') when (flush_if_id = '1' or imm32_valid = '1') else
+                   mem_read_data;
 
 end architecture rtl;

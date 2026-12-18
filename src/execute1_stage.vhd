@@ -10,8 +10,8 @@ entity execute1_stage is
         rst_eff            : in  std_logic;                      -- active-high sync reset (for OUT.PORT)
         rst_eff_n          : in  std_logic;                      -- active-low reset (for CCR_REG)
         id_ex1_read_data1  : in  std_logic_vector(31 downto 0);  -- ID/EX1 ReadData1
-        id_ex1_read_data2  : in  std_logic_vector(31 downto 0);  -- ID/EX1 ReadData2
-        id_ex1_imm32       : in  std_logic_vector(31 downto 0);  -- ID/EX1 imm32
+        id_ex1_read_data2  : in  std_logic_vector(31 downto 0);  -- ID/EX1 ReadData2 or ALU Imm32
+        id_ex1_imm         : in  std_logic_vector(11 downto 0);  -- ID/EX1 imm[11:0]
         id_ex1_func        : in  std_logic_vector(2 downto 0);   -- ID/EX1 Func[2:0]
         id_ex1_ex1         : in  std_logic_vector(6 downto 0);   -- ID/EX1 EX1 control bundle
         fwd_a              : in  std_logic_vector(1 downto 0);   -- Forwarding MUX A select
@@ -24,10 +24,9 @@ entity execute1_stage is
         mem_wb_rti         : in  std_logic;                      -- MEM/WB.WB.RTI
         cond_jump          : in  std_logic;                      -- EX2 taken conditional jump
         ex1_ex2_jump_func  : in  std_logic_vector(1 downto 0);   -- EX1/EX2.Func[2:1] for CCR clear
-        calc_value         : out std_logic_vector(31 downto 0);  -- ALU result -> EX1/EX2
+        calc_value         : out std_logic_vector(31 downto 0);  -- ALU result (or STD/PUSH store data) -> EX1/EX2
         fwd_a_addr         : out std_logic_vector(11 downto 0);  -- forwarded ReadData1[11:0] -> EX1/EX2
-        fwd_b_out          : out std_logic_vector(31 downto 0);  -- forwarded ReadData2 -> EX1/EX2
-        imm_addr           : out std_logic_vector(11 downto 0);  -- imm32[11:0] -> EX1/EX2
+        imm_addr           : out std_logic_vector(11 downto 0);  -- imm[11:0] -> EX1/EX2
         ccr_out            : out std_logic_vector(2 downto 0);   -- CCR[2:0] = {C, N, Z}
         out_port           : out std_logic_vector(31 downto 0)   -- registered OUT.PORT
     );
@@ -72,6 +71,7 @@ architecture rtl of execute1_stage is
     signal setc        : std_logic;
 
     signal fwd_a_val   : std_logic_vector(31 downto 0);
+    signal fwd_b_eff   : std_logic_vector(1 downto 0);
     signal fwd_b_val   : std_logic_vector(31 downto 0);
     signal alu_b       : std_logic_vector(31 downto 0);
     signal alu_z       : std_logic;
@@ -80,7 +80,7 @@ architecture rtl of execute1_stage is
     signal out_port_q  : std_logic_vector(31 downto 0);
 begin
 
-    -- Unpack EX1 control bundle: ex1(6:0) = alu_src & in_op & out_op & movs & flag_write & carry_write & setc
+    -- Unpack EX1 control bundle: ex1(6:0) = is_alu_imm & in_op & out_op & movs & flag_write & carry_write & setc
     alu_src     <= id_ex1_ex1(6);
     in_op       <= id_ex1_ex1(5);
     out_op      <= id_ex1_ex1(4);
@@ -95,17 +95,18 @@ begin
                      ex2_mem_calc_value when "10",
                      wb_write_data      when others;
 
-    -- Forwarding MUX B (00=ID/EX1, 01=EX1/EX2, 10=EX2/MEM, 11=MEM/WB)
-    with fwd_b select
+    -- Suppress Port B forwarding when id_ex1_read_data2 holds imm32 (LDM/IADD/SHL/SHR)
+    fwd_b_eff <= "00" when alu_src = '1' else fwd_b;
+
+    -- Forwarding MUX B (00=ID/EX1(ReadData2/imm32), 01=EX1/EX2, 10=EX2/MEM, 11=MEM/WB)
+    with fwd_b_eff select
         fwd_b_val <= id_ex1_read_data2  when "00",
                      ex1_ex2_calc_value when "01",
                      ex2_mem_calc_value when "10",
                      wb_write_data      when others;
 
-    -- Collapsed 3-way EX1 Port B priority MUX: IN.PORT > imm32 > FwdB
-    alu_b <= in_port      when in_op = '1' else
-             id_ex1_imm32 when alu_src = '1' else
-             fwd_b_val;
+    -- Simplified 2:1 EX1 Port B MUX: IN.PORT > FwdB(or imm32)
+    alu_b <= in_port when in_op = '1' else fwd_b_val;
 
     -- ALU instance
     alu_inst : alu
@@ -145,7 +146,7 @@ begin
             if rst_eff = '1' then
                 out_port_q <= (others => '0');
             elsif out_op = '1' and cond_jump = '0' then
-                out_port_q <= fwd_b_val;
+                out_port_q <= alu_b;
             end if;
         end if;
     end process out_port_proc;
@@ -154,7 +155,6 @@ begin
 
     -- Sliced outputs for EX1/EX2
     fwd_a_addr <= fwd_a_val(11 downto 0);
-    fwd_b_out  <= fwd_b_val;
-    imm_addr   <= id_ex1_imm32(11 downto 0);
+    imm_addr   <= id_ex1_imm;
 
 end architecture rtl;

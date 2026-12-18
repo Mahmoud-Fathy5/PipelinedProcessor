@@ -102,7 +102,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 3) ID/EX1 (Decode -> EX1): 134 FFs, always enabled
+-- 3) ID/EX1 (Decode -> EX1): 114 FFs, always enabled
 --    Data fields free-run; ex1/ex2/m/wb/hwint cleared on rst_eff or flush.
 ------------------------------------------------------------------------------
 library ieee;
@@ -115,8 +115,8 @@ entity id_ex1_reg is
         rst_eff      : in  std_logic;                      -- internal reset, active-high, synchronous
         flush        : in  std_logic;                      -- Flush_ID_EX1 (bubble)
         read_data1_i : in  std_logic_vector(31 downto 0);  -- RegFile ReadData1
-        read_data2_i : in  std_logic_vector(31 downto 0);  -- RegFile ReadData2
-        imm32_i      : in  std_logic_vector(31 downto 0);  -- immediate
+        read_data2_i : in  std_logic_vector(31 downto 0);  -- RegFile ReadData2 or ALU Imm32
+        imm_i        : in  std_logic_vector(11 downto 0);  -- immediate/offset [11:0]
         pc_i         : in  std_logic_vector(11 downto 0);  -- IF/ID PC
         a_i          : in  std_logic_vector(2 downto 0);   -- Rsrc1 index
         b_i          : in  std_logic_vector(2 downto 0);   -- Rsrc2 index
@@ -129,7 +129,7 @@ entity id_ex1_reg is
         wb_i         : in  std_logic_vector(1 downto 0);   -- WB controls
         read_data1_o : out std_logic_vector(31 downto 0);
         read_data2_o : out std_logic_vector(31 downto 0);
-        imm32_o      : out std_logic_vector(31 downto 0);
+        imm_o        : out std_logic_vector(11 downto 0);
         pc_o         : out std_logic_vector(11 downto 0);
         a_o          : out std_logic_vector(2 downto 0);
         b_o          : out std_logic_vector(2 downto 0);
@@ -152,7 +152,7 @@ begin
         if rising_edge(clk) then
             read_data1_o <= read_data1_i;
             read_data2_o <= read_data2_i;
-            imm32_o      <= imm32_i;
+            imm_o        <= imm_i;
             pc_o         <= pc_i;
             a_o          <= a_i;
             b_o          <= b_i;
@@ -184,7 +184,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 4) EX1/EX2 (EX1 -> EX2): 113 FFs, always enabled
+-- 4) EX1/EX2 (EX1 -> EX2): 81 FFs, always enabled
 ------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -192,31 +192,29 @@ use ieee.numeric_std.all;
 
 entity ex1_ex2_reg is
     port(
-        clk            : in  std_logic;                      -- system clock (rising edge)
-        rst_eff        : in  std_logic;                      -- internal reset, active-high, synchronous
-        flush          : in  std_logic;                      -- Flush_EX1_EX2 (bubble)
-        calc_value_i   : in  std_logic_vector(31 downto 0);  -- ALU result
-        read_data1_i   : in  std_logic_vector(11 downto 0);  -- forwarded ReadData1 [11:0]
-        read_data2_i   : in  std_logic_vector(31 downto 0);  -- forwarded ReadData2
-        imm_i          : in  std_logic_vector(11 downto 0);  -- immediate/offset [11:0]
-        pc_i           : in  std_logic_vector(11 downto 0);
-        d_i            : in  std_logic_vector(2 downto 0);
-        func_i         : in  std_logic_vector(2 downto 0);
-        hwint_i        : in  std_logic;
-        ex2_i          : in  std_logic;                      -- CondJump
-        m_i            : in  std_logic_vector(2 downto 0);
-        wb_i           : in  std_logic_vector(1 downto 0);
-        calc_value_o   : out std_logic_vector(31 downto 0);
-        read_data1_o   : out std_logic_vector(11 downto 0);
-        read_data2_o   : out std_logic_vector(31 downto 0);
-        imm_o          : out std_logic_vector(11 downto 0);
-        pc_o           : out std_logic_vector(11 downto 0);
-        d_o            : out std_logic_vector(2 downto 0);
-        func_o         : out std_logic_vector(2 downto 0);
-        hwint_o        : out std_logic;
-        ex2_o          : out std_logic;
-        m_o            : out std_logic_vector(2 downto 0);
-        wb_o           : out std_logic_vector(1 downto 0)
+        clk          : in  std_logic;                      -- system clock (rising edge)
+        rst_eff      : in  std_logic;                      -- internal reset, active-high, synchronous
+        flush        : in  std_logic;                      -- Flush_EX1_EX2 (bubble)
+        calc_value_i : in  std_logic_vector(31 downto 0);  -- ALU result (or STD/PUSH store data)
+        read_data1_i : in  std_logic_vector(11 downto 0);  -- forwarded ReadData1 [11:0]
+        imm_i        : in  std_logic_vector(11 downto 0);  -- immediate/offset [11:0]
+        pc_i         : in  std_logic_vector(11 downto 0);
+        d_i          : in  std_logic_vector(2 downto 0);
+        func_i       : in  std_logic_vector(2 downto 0);
+        hwint_i      : in  std_logic;
+        ex2_i        : in  std_logic;                      -- CondJump
+        m_i          : in  std_logic_vector(2 downto 0);
+        wb_i         : in  std_logic_vector(1 downto 0);
+        calc_value_o : out std_logic_vector(31 downto 0);
+        read_data1_o : out std_logic_vector(11 downto 0);
+        imm_o        : out std_logic_vector(11 downto 0);
+        pc_o         : out std_logic_vector(11 downto 0);
+        d_o          : out std_logic_vector(2 downto 0);
+        func_o       : out std_logic_vector(2 downto 0);
+        hwint_o      : out std_logic;
+        ex2_o        : out std_logic;
+        m_o          : out std_logic_vector(2 downto 0);
+        wb_o         : out std_logic_vector(1 downto 0)
     );
 end entity ex1_ex2_reg;
 
@@ -229,7 +227,6 @@ begin
         if rising_edge(clk) then
             calc_value_o <= calc_value_i;
             read_data1_o <= read_data1_i;
-            read_data2_o <= read_data2_i;
             imm_o        <= imm_i;
             pc_o         <= pc_i;
             d_o          <= d_i;
@@ -258,7 +255,7 @@ begin
 end architecture rtl;
 
 ------------------------------------------------------------------------------
--- 5) EX2/MEM (EX2 -> MEM): 102 FFs, always enabled, no flush port
+-- 5) EX2/MEM (EX2 -> MEM): 58 FFs, always enabled, no flush port
 ------------------------------------------------------------------------------
 library ieee;
 use ieee.std_logic_1164.all;
@@ -269,9 +266,7 @@ entity ex2_mem_reg is
         clk          : in  std_logic;                      -- system clock (rising edge)
         rst_eff      : in  std_logic;                      -- internal reset, active-high, synchronous
         calc_value_i : in  std_logic_vector(31 downto 0);
-        calc_addr_i  : in  std_logic_vector(11 downto 0);  -- EX2 adder result
-        read_data2_i : in  std_logic_vector(31 downto 0);  -- store data
-        pc_i         : in  std_logic_vector(11 downto 0);
+        calc_addr_i  : in  std_logic_vector(11 downto 0);  -- EX2 adder result (EA or saved_pc)
         ccr_i        : in  std_logic_vector(2 downto 0);   -- {C,N,Z}
         d_i          : in  std_logic_vector(2 downto 0);
         func0_i      : in  std_logic;                      -- FUNC[0]
@@ -280,8 +275,6 @@ entity ex2_mem_reg is
         wb_i         : in  std_logic_vector(2 downto 0);   -- RegWrite, MemToReg, RTI
         calc_value_o : out std_logic_vector(31 downto 0);
         calc_addr_o  : out std_logic_vector(11 downto 0);
-        read_data2_o : out std_logic_vector(31 downto 0);
-        pc_o         : out std_logic_vector(11 downto 0);
         ccr_o        : out std_logic_vector(2 downto 0);
         d_o          : out std_logic_vector(2 downto 0);
         func0_o      : out std_logic;
@@ -300,8 +293,6 @@ begin
         if rising_edge(clk) then
             calc_value_o <= calc_value_i;
             calc_addr_o  <= calc_addr_i;
-            read_data2_o <= read_data2_i;
-            pc_o         <= pc_i;
             ccr_o        <= ccr_i;
             d_o          <= d_i;
             func0_o      <= func0_i;
