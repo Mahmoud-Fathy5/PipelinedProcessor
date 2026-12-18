@@ -20,12 +20,17 @@ use ieee.numeric_std.all;
 --      - ReadA/ReadB R0 false-stall guard (D3)
 --      - Von-Neumann MemoryOP collisions (S1: F2_invalid, W8_IMM32, SWAP + F2_invalid)
 entity m2_tb is
+    generic(ENABLE_DYNAMIC_BP : boolean := true);
 end entity m2_tb;
 
 architecture tb of m2_tb is
     component processor is
         generic(
-            INIT_FILE : string := ""
+            INIT_FILE : string := "";
+            ENABLE_DYNAMIC_BP : boolean := true;
+            FSM_MODE : integer := 1;
+            BP_INDEX_BITS : positive := 5;
+            BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
         port(
             clk      : in  std_logic;
@@ -117,7 +122,7 @@ begin
 
     dut_imm : processor
         generic map(
-            INIT_FILE => "mem/m2_imm_swap.mem"
+            INIT_FILE => "mem/m2_imm_swap.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,
@@ -129,7 +134,7 @@ begin
 
     dut_mem : processor
         generic map(
-            INIT_FILE => "mem/m2_mem_stack_hazards.mem"
+            INIT_FILE => "mem/m2_mem_stack_hazards.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,

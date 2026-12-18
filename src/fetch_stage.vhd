@@ -8,38 +8,42 @@ use ieee.numeric_std.all;
 -- and Mux (IF/ID flush -> NOP).
 entity fetch_stage is
     port(
-        clk               : in  std_logic; -- system clock (rising edge)
-        rst_eff           : in  std_logic; -- internal active-high reset from RST_FSM
-        hlt_pc_en         : in  std_logic; -- HLT FSM PC enable ('0' = freeze PC)
-        ex2_mem_memory_op : in  std_logic; -- EX2/MEM.M.MemoryOP
-        ex2_mem_mem_read  : in  std_logic; -- EX2/MEM.M.MemRead
-        ex2_mem_mem_write : in  std_logic; -- EX2/MEM.M.MemWrite
-        mem_stage_addr    : in  std_logic_vector(11 downto 0); -- MEM stage target address (SP or CalcAddr)
-        redirect_active   : in  std_logic; -- RST or MEM/WB.RET or CondJump or UncondJump/Call
-        refetch           : in  std_logic; -- (Stall_ID or IS_SWP) and not F2_invalid
-        cond_jump         : in  std_logic; -- EX2 taken conditional branch
-        cond_target       : in  std_logic_vector(11 downto 0); -- EX1/EX2.imm[11:0]
-        mem_wb_ret        : in  std_logic; -- MEM/WB.RET_RTI
-        ret_target        : in  std_logic_vector(11 downto 0); -- Mem.ReadData[11:0]
-        uncond_jump_call  : in  std_logic; -- Decode valid JMP/CALL/INT/HWINT
-        pc_f2             : in  std_logic_vector(11 downto 0); -- latched PC for F2
-        f2_flush          : in  std_logic; -- f2 Flush FF output
-        mem_wb_mem_op     : in  std_logic; -- MEM/WB.MemOP
-        mem_read_data     : in  std_logic_vector(31 downto 0); -- synchronous Mem.ReadData
-        imm32_valid       : in  std_logic; -- CU op4 and not F2_invalid
-        inject_hwint      : in  std_logic; -- INT UNIT HWINT injection enable
-        is_swp            : in  std_logic; -- CU SWAP cycle-1 indicator
-        if_id_instr       : in  std_logic_vector(31 downto 0); -- IF/ID instruction (for SWAP B/D)
-        flush_if_id       : in  std_logic; -- HDU Flush_IF_ID (Mux[Z-82])
-        is_int            : in  std_logic; -- INT UNIT ISINT? vector select
-        int_index         : in  std_logic_vector(1 downto 0); -- INT UNIT vector address (01/10/11)
-        pc_out            : out std_logic_vector(11 downto 0); -- current PC (F1)
-        mem_addr_out      : out std_logic_vector(11 downto 0); -- muxed Mem.Address
-        mem_read_out      : out std_logic; -- muxed Mem.MemRead
-        mem_write_out     : out std_logic; -- muxed Mem.MemWrite
-        f2_invalid_out    : out std_logic; -- MEM/WB.MemOP or F2_Flush
-        f2_imm32_out      : out std_logic_vector(31 downto 0); -- DEMUX[b-35] 32-bit immediate output
-        f2_inst_out       : out std_logic_vector(31 downto 0) -- Mux[Z-82] instruction output to IF/ID & INT_UNIT
+        clk               : in  std_logic;                      -- system clock (rising edge)
+        rst_eff           : in  std_logic;                      -- internal active-high reset from RST_FSM
+        hlt_pc_en         : in  std_logic;                      -- HLT FSM PC enable ('0' = freeze PC)
+        ex2_mem_memory_op : in  std_logic;                      -- EX2/MEM.M.MemoryOP
+        ex2_mem_mem_read  : in  std_logic;                      -- EX2/MEM.M.MemRead
+        ex2_mem_mem_write : in  std_logic;                      -- EX2/MEM.M.MemWrite
+        mem_stage_addr    : in  std_logic_vector(11 downto 0);  -- MEM stage target address (SP or CalcAddr)
+        redirect_active   : in  std_logic;                      -- RST or MEM/WB.RET or CondJump or UncondJump/Call
+        refetch           : in  std_logic;                      -- (Stall_ID or IS_SWP) and not F2_invalid
+        cond_jump         : in  std_logic;                      -- EX2 taken conditional branch
+        cond_target       : in  std_logic_vector(11 downto 0);  -- EX1/EX2.imm[11:0]
+        mem_wb_ret        : in  std_logic;                      -- MEM/WB.RET_RTI
+        ret_target        : in  std_logic_vector(11 downto 0);  -- Mem.ReadData[11:0]
+        uncond_jump_call  : in  std_logic;                      -- Decode valid JMP/CALL/INT/HWINT
+        bp_enable         : in  std_logic;
+        bp_pred_taken     : in  std_logic;
+        bp_pred_target    : in  std_logic_vector(11 downto 0);
+        recover_wait      : in  std_logic;
+        pc_f2             : in  std_logic_vector(11 downto 0);  -- latched PC for F2
+        f2_flush          : in  std_logic;                      -- f2 Flush FF output
+        mem_wb_mem_op     : in  std_logic;                      -- MEM/WB.MemOP
+        mem_read_data     : in  std_logic_vector(31 downto 0);  -- synchronous Mem.ReadData
+        imm32_valid       : in  std_logic;                      -- CU op4 and not F2_invalid
+        inject_hwint      : in  std_logic;                      -- INT UNIT HWINT injection enable
+        is_swp            : in  std_logic;                      -- CU SWAP cycle-1 indicator
+        if_id_instr       : in  std_logic_vector(31 downto 0);  -- IF/ID instruction (for SWAP B/D)
+        flush_if_id       : in  std_logic;                      -- HDU Flush_IF_ID (Mux[Z-82])
+        is_int            : in  std_logic;                      -- INT UNIT ISINT? vector select
+        int_index         : in  std_logic_vector(1 downto 0);   -- INT UNIT vector address (01/10/11)
+        pc_out            : out std_logic_vector(11 downto 0);  -- current PC (F1)
+        mem_addr_out      : out std_logic_vector(11 downto 0);  -- muxed Mem.Address
+        mem_read_out      : out std_logic;                      -- muxed Mem.MemRead
+        mem_write_out     : out std_logic;                      -- muxed Mem.MemWrite
+        f2_invalid_out    : out std_logic;                      -- MEM/WB.MemOP or F2_Flush
+        f2_imm32_out      : out std_logic_vector(31 downto 0);  -- DEMUX[b-35] 32-bit immediate output
+        f2_inst_out       : out std_logic_vector(31 downto 0)   -- Mux[Z-82] instruction output to IF/ID & INT_UNIT
     );
 end entity fetch_stage;
 
@@ -54,6 +58,17 @@ architecture rtl of fetch_stage is
     signal movs_word  : std_logic_vector(31 downto 0);
 begin
 
+    -- PC next priority MUX: RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1
+    pc_next <= mem_read_data(11 downto 0) when rst_eff = '1' else
+               cond_target                when cond_jump = '1' else
+               ret_target                 when mem_wb_ret = '1' else
+               mem_read_data(11 downto 0) when uncond_jump_call = '1' else
+               pc_q                       when recover_wait = '1' else
+               pc_f2                      when refetch = '1' else
+               bp_pred_target             when bp_enable = '1' and bp_pred_taken = '1' and
+                                              f2_invalid = '0' and f2_flush = '0' and
+                                              ex2_mem_memory_op = '0' else
+               std_logic_vector(unsigned(pc_q) + 1);
     -- Collapsed 4:1 PC next priority MUX (preserves RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1)
     -- Note: ret_target equals mem_read_data(11 downto 0)
     sel_mem_pc <= rst_eff or ((not cond_jump) and (mem_wb_ret or uncond_jump_call));

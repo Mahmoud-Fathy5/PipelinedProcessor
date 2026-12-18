@@ -59,6 +59,8 @@ set_global_assignment -name VHDL_FILE ../src/pipeline_regs.vhd
 set_global_assignment -name VHDL_FILE ../src/register_file.vhd
 set_global_assignment -name VHDL_FILE ../src/rst_fsm.vhd
 set_global_assignment -name VHDL_FILE ../src/sp_unit.vhd
+set_global_assignment -name VHDL_FILE ../src/bp_fsm.vhd
+set_global_assignment -name VHDL_FILE ../src/branch_predictor.vhd
 set_global_assignment -name VHDL_FILE ../src/fetch_stage.vhd
 set_global_assignment -name VHDL_FILE ../src/decode_stage.vhd
 set_global_assignment -name VHDL_FILE ../src/execute1_stage.vhd

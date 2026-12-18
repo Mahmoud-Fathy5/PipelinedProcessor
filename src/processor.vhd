@@ -6,7 +6,11 @@ use ieee.numeric_std.all;
 -- Stages: Fetch (F1/F2) -> Decode -> Execute-1 -> Execute-2 -> Memory -> Write-Back.
 entity processor is
     generic(
-        INIT_FILE : string := ""  -- simulation .mem image path; "" = all zero
+        INIT_FILE : string := "";  -- simulation .mem image path; "" = all zero
+        ENABLE_DYNAMIC_BP : boolean := true;
+        FSM_MODE : integer := 1;
+        BP_INDEX_BITS : positive := 5;
+        BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
     );
     port(
         clk      : in  std_logic;                      -- system clock (rising edge; RegFile writes falling edge)
@@ -319,6 +323,10 @@ architecture structural of processor is
             mem_wb_ret        : in  std_logic;
             ret_target        : in  std_logic_vector(11 downto 0);
             uncond_jump_call  : in  std_logic;
+            bp_enable         : in  std_logic;
+            bp_pred_taken     : in  std_logic;
+            bp_pred_target    : in  std_logic_vector(11 downto 0);
+            recover_wait      : in  std_logic;
             pc_f2             : in  std_logic_vector(11 downto 0);
             f2_flush          : in  std_logic;
             mem_wb_mem_op     : in  std_logic;
@@ -629,7 +637,115 @@ architecture structural of processor is
     signal wb_rti_flags       : std_logic_vector(2 downto 0);
     signal ret_target_pc      : std_logic_vector(11 downto 0);
 
+    signal bp_lookup_taken    : std_logic;
+    signal bp_lookup_target   : std_logic_vector(11 downto 0);
+    signal bp_f2_taken_q      : std_logic := '0';
+    signal bp_f2_target_q     : std_logic_vector(11 downto 0) := (others => '0');
+    signal bp_ifid_taken_q    : std_logic := '0';
+    signal bp_ifid_target_q   : std_logic_vector(11 downto 0) := (others => '0');
+    signal bp_idex_taken_q    : std_logic := '0';
+    signal bp_idex_target_q   : std_logic_vector(11 downto 0) := (others => '0');
+    signal bp_ex1ex2_taken_q  : std_logic := '0';
+    signal bp_ex1ex2_target_q : std_logic_vector(11 downto 0) := (others => '0');
+    signal branch_mispredict  : std_logic;
+    signal branch_recover_pc  : std_logic_vector(11 downto 0);
+    signal branch_recovery_pending : std_logic := '0';
+    signal branch_recovery_control : std_logic;
+    signal bp_update_en       : std_logic;
+    signal bp_enable_sl       : std_logic;
+
 begin
+
+    dynamic_bp_gen : if ENABLE_DYNAMIC_BP generate
+        bp_inst : entity work.branch_predictor
+            generic map(PC_WIDTH => 12, INDEX_BITS => BP_INDEX_BITS,
+                        FSM_MODE => FSM_MODE, INIT_STATE => BP_INIT_STATE)
+            port map(clk => clk, rst_eff => rst_eff, pc_if => pc_f1,
+                     pred_taken => bp_lookup_taken, pred_target => bp_lookup_target,
+                     update_en => bp_update_en, update_pc => ex1_ex2_pc,
+                     update_taken => cond_jump_taken, update_target => cond_target);
+
+        bp_enable_sl <= '1';
+        bp_update_en <= ex1_ex2_ex2 and rst_eff_n and
+                        (not ex2_mem_ret_rti) and (not mem_wb_ret_rti) and
+                        (not hlt_halted) and (not inject_hwint) and
+                        (not is_int) and (not uncond_jump_call);
+
+        branch_mispredict <= '1' when ex1_ex2_ex2 = '1' and
+                             ((cond_jump_taken /= bp_ex1ex2_taken_q) or
+                              (cond_jump_taken = '1' and bp_ex1ex2_taken_q = '1' and
+                               cond_target /= bp_ex1ex2_target_q))
+                             else '0';
+        branch_recover_pc <= cond_target when cond_jump_taken = '1' else
+                             std_logic_vector(unsigned(ex1_ex2_pc) + 2) when ex1_ex2_ex2 = '1' else
+                             std_logic_vector(unsigned(ex1_ex2_pc) + 1);
+        branch_recovery_control <= branch_mispredict or branch_recovery_pending;
+
+        recovery_pending_proc : process(clk)
+        begin
+            if rising_edge(clk) then
+                if rst_eff = '1' then
+                    branch_recovery_pending <= '0';
+                else
+                    branch_recovery_pending <= branch_mispredict;
+                end if;
+            end if;
+        end process recovery_pending_proc;
+
+        bp_meta_proc : process(clk)
+        begin
+            if rising_edge(clk) then
+                if rst_eff = '1' then
+                    bp_f2_taken_q <= '0'; bp_f2_target_q <= (others => '0');
+                    bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
+                    bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
+                    bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
+                else
+                    if f2_invalid = '1' or redirect_active = '1' or refetch = '1' then
+                        bp_f2_taken_q <= '0';
+                        bp_f2_target_q <= (others => '0');
+                    elsif pc_f2_en = '1' then
+                        bp_f2_taken_q <= bp_lookup_taken;
+                        bp_f2_target_q <= bp_lookup_target;
+                    end if;
+                    if flush_if_id = '1' then
+                        bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
+                    elsif if_id_en = '1' then
+                        bp_ifid_taken_q <= bp_f2_taken_q; bp_ifid_target_q <= bp_f2_target_q;
+                    end if;
+                    if flush_id_ex1 = '1' then
+                        bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
+                    else
+                        bp_idex_taken_q <= bp_ifid_taken_q; bp_idex_target_q <= bp_ifid_target_q;
+                    end if;
+                    if flush_ex1_ex2 = '1' then
+                        bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
+                    else
+                        bp_ex1ex2_taken_q <= bp_idex_taken_q; bp_ex1ex2_target_q <= bp_idex_target_q;
+                    end if;
+                end if;
+            end if;
+        end process bp_meta_proc;
+    end generate dynamic_bp_gen;
+
+    static_bp_gen : if not ENABLE_DYNAMIC_BP generate
+        bp_lookup_taken <= '0';
+        bp_lookup_target <= (others => '0');
+        bp_f2_taken_q <= '0';
+        bp_f2_target_q <= (others => '0');
+        bp_ifid_taken_q <= '0';
+        bp_ifid_target_q <= (others => '0');
+        bp_idex_taken_q <= '0';
+        bp_idex_target_q <= (others => '0');
+        bp_ex1ex2_taken_q <= '0';
+        bp_ex1ex2_target_q <= (others => '0');
+        bp_update_en <= '0';
+        bp_enable_sl <= '0';
+        branch_mispredict <= cond_jump_taken;
+        branch_recover_pc <= cond_target;
+        branch_recovery_pending <= '0';
+        branch_recovery_control <= cond_jump_taken;
+    end generate static_bp_gen;
 
     --------------------------------------------------------------------------
     -- Global Reset FSM & Polarity Conversion
@@ -673,11 +789,15 @@ begin
             mem_stage_addr    => mem_stage_addr,
             redirect_active   => redirect_active,
             refetch           => refetch,
-            cond_jump         => cond_jump_taken,
-            cond_target       => cond_target,
+            cond_jump         => branch_mispredict,
+            cond_target       => branch_recover_pc,
             mem_wb_ret        => mem_wb_ret_rti,
             ret_target        => ret_target_pc,
             uncond_jump_call  => uncond_jump_call,
+            bp_enable         => bp_enable_sl,
+            bp_pred_taken     => bp_f2_taken_q,
+            bp_pred_target    => bp_f2_target_q,
+            recover_wait      => branch_recovery_pending,
             pc_f2             => pc_f2,
             f2_flush          => f2_flush,
             mem_wb_mem_op     => mem_wb_mem_op,
@@ -786,7 +906,7 @@ begin
             f2_invalid       => f2_invalid,
             stall_id         => stall_id,
             hlt_en           => hlt_en,
-            cond_jump_taken  => cond_jump_taken,
+            cond_jump_taken  => branch_recovery_control,
             mem_wb_ret       => mem_wb_ret_rti,
             rf_read_data2    => rf_read_data2,
             f2_imm32         => f2_imm32,
@@ -847,7 +967,7 @@ begin
             clk              => clk,
             rst_eff          => rst_eff,
             is_hlt           => cu_is_hlt,
-            conditional_jump => cond_jump_taken,
+            conditional_jump => branch_recovery_control,
             mem_wb_ret       => mem_wb_ret_rti,
             hlt_en           => hlt_en,
             hlt_pc_en        => hlt_pc_en,
@@ -860,7 +980,7 @@ begin
             f2_invalid         => f2_invalid,
             w8_imm32           => cu_w8_imm32,
             is_swp             => cu_is_swp,
-            cond_jump          => cond_jump_taken,
+            cond_jump          => branch_recovery_control,
             uncond_jump_call   => uncond_jump_call,
             hlt_halted         => hlt_halted,
             mem_wb_ret         => mem_wb_ret_rti,
