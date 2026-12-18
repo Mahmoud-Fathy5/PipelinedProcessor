@@ -57,7 +57,7 @@ class TestAll29InstructionsBitExact(unittest.TestCase):
             ("INC R5",           [expected_word1_from_bits("00100", "101", "000", "101", "0", "0", "0", "010")], 0),
             ("OUT R3",           [expected_word1_from_bits("00001", "000", "011", "000", "0", "0", "0", "000")], 0),
             ("IN R4",            [expected_word1_from_bits("00001", "000", "000", "100", "0", "0", "0", "111")], 0),
-            ("MOV R2, R1",       [expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")], 0),
+            ("MOV R1, R2",       [expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")], 0),
             ("SWAP R6, R7",      [expected_word1_from_bits("00110", "000", "110", "111", "0", "0", "0", "111")], 0),
             ("CMP R1, R7",       [expected_word1_from_bits("00101", "001", "111", "000", "0", "0", "0", "001")], 0),
             ("ADD R3, R1, R2",   [0x214C0000], 0),  # Explicit example from docs/instructions.md
@@ -122,6 +122,15 @@ class TestAll29InstructionsBitExact(unittest.TestCase):
                 mem_pop[0],
                 expected_word1_from_bits("01000", "000", "000", reg_bits, "0", "0", "0", "000"),
             )
+
+    def test_mov_dst_first_operand_order(self) -> None:
+        mem_1_2, _ = assembler.assemble_source("MOV R1, R2")
+        mem_2_1, _ = assembler.assemble_source("MOV R2, R1")
+        expected_1_2 = expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")
+        expected_2_1 = expected_word1_from_bits("00100", "000", "001", "010", "0", "0", "0", "111")
+        self.assertEqual(mem_1_2[0], expected_1_2)
+        self.assertEqual(mem_2_1[0], expected_2_1)
+        self.assertNotEqual(mem_1_2[0], mem_2_1[0])
 
 
 class TestImmediatesOffsetsAndBoundaries(unittest.TestCase):
@@ -907,6 +916,72 @@ class TestRobustnessFixes(unittest.TestCase):
             # An unknown format is still rejected by argparse.
             proc = run_cli([in_asm, os.path.join(tmpdir, "x.dat"), "-f", "xyz"])
             self.assertEqual(proc.returncode, 2)
+
+
+class TestHexDefaultMode(unittest.TestCase):
+    """Test --hex / default_hex=True mode for official TestCases/*.asm."""
+
+    def test_hex_org_vectors_immediates_shifts_and_offsets(self) -> None:
+        src = "\n".join([
+            ".ORG 0",
+            "200",
+            ".ORG 1",
+            "0C00",
+            ".ORG 2",
+            "800",
+            ".ORG 3",
+            "0A00",
+            ".ORG 200",
+            "LDM R3, FFFC",
+            "LDM R4, F322",
+            "LDM R1, 07F5",
+            "SHL R2, 0F",
+            "STD R2, 50(R0)",
+            "ADD R4, R1, R4",
+        ])
+        mem, _ = assembler.assemble_source(src, default_hex=True)
+        self.assertEqual(mem[0], 0x200)
+        self.assertEqual(mem[1], 0x0C00)
+        self.assertEqual(mem[2], 0x800)
+        self.assertEqual(mem[3], 0x0A00)
+        self.assertEqual(mem[0x201], 0x0000FFFC)
+        self.assertEqual(mem[0x203], 0x0000F322)
+        self.assertEqual(mem[0x205], 0x000007F5)
+        self.assertEqual(mem[0x207], 0x0F)
+        self.assertEqual(mem[0x209], 0x50)
+        # ADD must be parsed as an instruction, not bare hex word 0xADD
+        self.assertEqual(
+            mem[0x20A],
+            expected_word1_from_bits("00100", "001", "100", "100", "0", "0", "0", "000"),
+        )
+
+    def test_defined_hex_looking_label_takes_precedence(self) -> None:
+        src = "\n".join([
+            ".ORG 200",
+            "dead:",
+            "NOP",
+            "JMP dead",
+        ])
+        mem, symbols = assembler.assemble_source(src, default_hex=True)
+        self.assertEqual(symbols["dead"], 0x200)
+        self.assertEqual(mem[0x202], 0x200)
+
+    def test_cli_hex_official_testcases(self) -> None:
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        asm_script = os.path.join(repo_root, "asm", "assembler.py")
+        tc_dir = os.path.join(repo_root, "TestCases", "TestCases")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for name in ("OneOperand", "TwoOperand", "Memory", "Branch"):
+                in_asm = os.path.join(tc_dir, f"{name}.asm")
+                out_mem = os.path.join(tmpdir, f"{name}.mem")
+                proc = subprocess.run(
+                    [sys.executable, asm_script, "--hex", in_asm, out_mem],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, 0, msg=f"{name}: {proc.stderr}")
+                self.assertTrue(os.path.isfile(out_mem))
 
 
 if __name__ == "__main__":

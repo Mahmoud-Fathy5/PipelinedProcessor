@@ -15,7 +15,7 @@ The assembler is ISA-compatible with the project documentation (there is no RTL 
 - `NOP`, `HLT`, `SETC`, `NOT Rdst`, `INC Rdst`, `OUT Rsrc`, `IN Rdst`
 
 **Two/three-operand ALU**
-- `MOV Rsrc, Rdst`, `SWAP Rsrc, Rdst`, `CMP Rsrc1, Rsrc2`
+- `MOV Rdst, Rsrc`, `SWAP Rsrc, Rdst`, `CMP Rsrc1, Rsrc2`
 - `ADD Rdst, Rsrc1, Rsrc2`, `SUB Rdst, Rsrc1, Rsrc2`, `AND Rdst, Rsrc1, Rsrc2`
 
 **Immediate / memory / stack**
@@ -74,7 +74,7 @@ The assembler is ISA-compatible with the project documentation (there is no RTL 
 - Comments: `#` and `;` (to end of line).
 - Numeric literals: ASCII decimal, signed (`-1`), hex (`0x...`), binary (`0b...`), with a single leading `+`/`-` sign only. Underscores, a sign after the `0x`/`0b` prefix (`0x-5`), internal whitespace, and non-ASCII digits are rejected.
 - Memory offsets (`LDD`/`STD`): accepted range is **-2048 through 4095**. Memory operands require an explicit offset — write `0(Rsrc)`, not `(Rsrc)`.
-- `MOV`/`SWAP` operand order follows the detailed encoding in `docs/instructions.md` §1.2: `MOV Rsrc, Rdst` (first operand is the source/B field, second is the destination/D field).
+- `MOV` uses `MOV Rdst, Rsrc` (first operand is the destination/D field, second is the source/B field, matching `docs/Architecture_Project_F26.md` and `docs/instructions.md`), while `SWAP` uses `SWAP Rsrc, Rdst` (first operand is the B field, second is the D field).
 
 ## Input / Output Formats
 - Input: `.asm` text.

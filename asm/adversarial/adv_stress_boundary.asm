@@ -38,7 +38,7 @@ start:
     STD  R0, 0(R3)
     LDM  R0, 0x00000000
     LDD  R0, 0(R3)              # R0 = 0x08
-    MOV  R0, R4                 # R4 = 0x08
+    MOV  R4, R0                 # R4 = 0x08
     LDM  R5, 0x00000099
     SWAP R0, R5                 # R0 = 0x99, R5 = 0x08
     OUT  R0                     # OUT 4: 0x00000099

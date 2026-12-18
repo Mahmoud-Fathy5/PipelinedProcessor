@@ -399,7 +399,7 @@ begin
                         when x"019" => check_ccr("0x019 SETC", boot_ccr_val, "100");
                         when x"01A" => check_ccr("0x01A IN R1 (preserve)",  boot_ccr_val, "100");
                         when x"01B" => check_ccr("0x01B IN R2 (preserve)",  boot_ccr_val, "100");
-                        when x"01C" => check_ccr("0x01C MOV R1,R3 (pres)",  boot_ccr_val, "100");
+                        when x"01C" => check_ccr("0x01C MOV R3,R1 (pres)",  boot_ccr_val, "100");
                         when x"01D" => check_ccr("0x01D ADD 5+3",           boot_ccr_val, "000");
                         when x"01E" => check_ccr("0x01E SUB 5-3",           boot_ccr_val, "100");
                         when x"01F" => check_ccr("0x01F SUB 3-5",           boot_ccr_val, "010");
