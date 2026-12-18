@@ -63,8 +63,8 @@ two_word_callee:
 outer_fn:
     PUSH R4                     # save caller R4
     ADD  R4, R1, R2             # R4 = 30
-    MOV  R4, R1                 # arg1 (R1) <= R4 = 30
-    MOV  R6, R2                 # arg2 (R2) <= R6 = 7
+    MOV  R1, R4                 # arg1 (R1) <= R4 = 30
+    MOV  R2, R6                 # arg2 (R2) <= R6 = 7
     CALL inner_fn               # returns R0 = 137
     ADD  R0, R0, R4             # R0 = 137 + 30 = 167
     POP  R4                     # restore caller R4 (0xAAAAAAAA)

@@ -18,7 +18,7 @@ start:
     SETC                        # 0x019: C <= 1 -> CCR = 100 (Z=0, N=0, C=1)
     IN   R1                     # 0x01A: in_port=0x00000005 -> R1=5, CCR preserved (100)
     IN   R2                     # 0x01B: in_port=0x00000003 -> R2=3, CCR preserved (100)
-    MOV  R1, R3                 # 0x01C: R3=5, CCR preserved (100)
+    MOV  R3, R1                 # 0x01C: R3=5, CCR preserved (100)
     ADD  R4, R1, R2             # 0x01D: R4=8, Z=0 N=0 C=0 -> CCR = 000
     SUB  R5, R1, R2             # 0x01E: R5=2, Z=0 N=0 C=1 (no borrow) -> CCR = 100
     SUB  R6, R2, R1             # 0x01F: R6=0xFFFFFFFE (-2), Z=0 N=1 C=0 (borrow) -> CCR = 010
@@ -45,7 +45,7 @@ start:
     AND  R2, R6, R7             # 0x034: R2 = 10 & 20 = 0, Z=1 N=0, C preserved (0) -> CCR = 001
     NOT  R2                     # 0x035: R2 = 0xFFFFFFFF, Z=0 N=1, C preserved (0) -> CCR = 010
     CMP  R7, R6                 # 0x036: 20 - 10 = +10, Z=0 N=0 C=1 -> CCR = 100
-    MOV  R4, R0                 # 0x037: R0=0x80000000, CCR preserved (100)
+    MOV  R0, R4                 # 0x037: R0=0x80000000, CCR preserved (100)
     NOP                         # 0x038
     NOP                         # 0x039
     NOP                         # 0x03A
