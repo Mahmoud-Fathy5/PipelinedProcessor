@@ -343,6 +343,7 @@ architecture structural of processor is
             mem_read_out      : out std_logic;
             mem_write_out     : out std_logic;
             f2_invalid_out    : out std_logic;
+            bp_taken_applied  : out std_logic;
             f2_imm32_out      : out std_logic_vector(31 downto 0);
             f2_inst_out       : out std_logic_vector(31 downto 0)
         );
@@ -653,6 +654,7 @@ architecture structural of processor is
     signal branch_recovery_control : std_logic;
     signal bp_update_en       : std_logic;
     signal bp_enable_sl       : std_logic;
+    signal bp_taken_applied   : std_logic;
 
 begin
 
@@ -667,9 +669,7 @@ begin
 
         bp_enable_sl <= '1';
         bp_update_en <= ex1_ex2_ex2 and rst_eff_n and
-                        (not ex2_mem_ret_rti) and (not mem_wb_ret_rti) and
-                        (not hlt_halted) and (not inject_hwint) and
-                        (not is_int) and (not uncond_jump_call);
+                        (not ex2_mem_ret_rti) and (not mem_wb_ret_rti);
 
         branch_mispredict <= '1' when ex1_ex2_ex2 = '1' and
                              ((cond_jump_taken /= bp_ex1ex2_taken_q) or
@@ -701,17 +701,18 @@ begin
                     bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
                     bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
                 else
-                    if f2_invalid = '1' or redirect_active = '1' or refetch = '1' then
-                        bp_f2_taken_q <= '0';
+                    if f2_flush_d = '1' or ex2_mem_memory_op = '1' then
+                        bp_f2_taken_q  <= '0';
                         bp_f2_target_q <= (others => '0');
                     elsif pc_f2_en = '1' then
-                        bp_f2_taken_q <= bp_lookup_taken;
+                        bp_f2_taken_q  <= bp_lookup_taken;
                         bp_f2_target_q <= bp_lookup_target;
                     end if;
                     if flush_if_id = '1' then
                         bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
                     elsif if_id_en = '1' then
-                        bp_ifid_taken_q <= bp_f2_taken_q; bp_ifid_target_q <= bp_f2_target_q;
+                        bp_ifid_taken_q  <= bp_taken_applied;
+                        bp_ifid_target_q <= bp_f2_target_q;
                     end if;
                     if flush_id_ex1 = '1' then
                         bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
@@ -814,6 +815,7 @@ begin
             mem_read_out      => mem_read_en,
             mem_write_out     => mem_write_en,
             f2_invalid_out    => f2_invalid,
+            bp_taken_applied  => bp_taken_applied,
             f2_imm32_out      => f2_imm32,
             f2_inst_out       => f2_inst
         );

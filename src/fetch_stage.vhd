@@ -42,6 +42,7 @@ entity fetch_stage is
         mem_read_out      : out std_logic;                      -- muxed Mem.MemRead
         mem_write_out     : out std_logic;                      -- muxed Mem.MemWrite
         f2_invalid_out    : out std_logic;                      -- MEM/WB.MemOP or F2_Flush
+        bp_taken_applied  : out std_logic;                      -- '1' when dynamic BP redirect actually drove pc_next
         f2_imm32_out      : out std_logic_vector(31 downto 0);  -- DEMUX[b-35] 32-bit immediate output
         f2_inst_out       : out std_logic_vector(31 downto 0)   -- Mux[Z-82] instruction output to IF/ID & INT_UNIT
     );
@@ -52,30 +53,32 @@ architecture rtl of fetch_stage is
 
     signal pc_q       : std_logic_vector(11 downto 0);
     signal pc_next    : std_logic_vector(11 downto 0);
-    signal pc_en      : std_logic;
-    signal sel_mem_pc : std_logic;
-    signal f2_invalid : std_logic;
+    signal pc_en            : std_logic;
+    signal sel_mem_pc       : std_logic;
+    signal bp_redirect_fire : std_logic;
+    signal f2_invalid       : std_logic;
     signal movs_word  : std_logic_vector(31 downto 0);
 begin
 
-    -- PC next priority MUX: RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1
-    pc_next <= mem_read_data(11 downto 0) when rst_eff = '1' else
+    -- Collapsed PC next priority MUX:
+    --   RST_eff > CondJump/Mispredict > MEM/WB.RET > UncondJump/Call > RecoverWait > Refetch > Dynamic BP > PC+1
+    -- Note: ret_target equals mem_read_data(11 downto 0)
+    sel_mem_pc       <= rst_eff or ((not cond_jump) and (mem_wb_ret or uncond_jump_call));
+    bp_redirect_fire <= bp_enable and bp_pred_taken and
+                        (not f2_invalid) and (not f2_flush) and
+                        (not ex2_mem_memory_op) and
+                        (not sel_mem_pc) and (not cond_jump) and
+                        (not recover_wait) and (not refetch) and
+                        (not imm32_valid) and (not inject_hwint) and (not is_swp) and
+                        hlt_pc_en;
+    bp_taken_applied <= bp_redirect_fire;
+
+    pc_next <= mem_read_data(11 downto 0) when sel_mem_pc = '1' else
                cond_target                when cond_jump = '1' else
-               ret_target                 when mem_wb_ret = '1' else
-               mem_read_data(11 downto 0) when uncond_jump_call = '1' else
                pc_q                       when recover_wait = '1' else
                pc_f2                      when refetch = '1' else
-               bp_pred_target             when bp_enable = '1' and bp_pred_taken = '1' and
-                                              f2_invalid = '0' and f2_flush = '0' and
-                                              ex2_mem_memory_op = '0' else
+               bp_pred_target             when bp_redirect_fire = '1' else
                std_logic_vector(unsigned(pc_q) + 1);
-    -- Collapsed 4:1 PC next priority MUX (preserves RST_eff > CondJump > MEM/WB.RET > UncondJump/Call > Refetch > PC+1)
-    -- Note: ret_target equals mem_read_data(11 downto 0)
-    sel_mem_pc <= rst_eff or ((not cond_jump) and (mem_wb_ret or uncond_jump_call));
-    pc_next    <= mem_read_data(11 downto 0) when sel_mem_pc = '1' else
-                  cond_target when cond_jump = '1' else
-                  pc_f2 when refetch = '1' else
-                  std_logic_vector(unsigned(pc_q) + 1);
 
     -- PC enable
     pc_en <= hlt_pc_en and ((not ex2_mem_memory_op) or redirect_active or refetch);
