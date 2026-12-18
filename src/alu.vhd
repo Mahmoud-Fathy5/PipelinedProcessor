@@ -11,7 +11,7 @@ use ieee.numeric_std.all;
 --   101 NOT A      (NOT)           Z N
 --   110 A >> B     (SHR)           Z N     (logical)
 --   111 pass B     (MOV/SWAP/MOVS/LDM/IN)  no flags
--- One shared 33-bit adder/subtractor and one shared (bit-reversing) barrel shifter.
+-- One shared 33-bit adder/subtractor and one unified 32x32 DSP barrel shifter (SHL/SHR).
 -- Flag write enables (FlagWrite / CarryWrite) live in the control unit; the
 -- ALU always reports z/n/c of the current result and drives c = '0' when
 -- FUNC[2] = '1' (carry never updated for those operations).
@@ -28,28 +28,23 @@ entity alu is
 end alu;
 
 architecture rtl of alu is
-    constant Z16 : std_logic_vector(15 downto 0) := (others => '0');
-    constant Z8  : std_logic_vector(7 downto 0)  := (others => '0');
-    constant Z4  : std_logic_vector(3 downto 0)  := (others => '0');
-    constant Z2  : std_logic_vector(1 downto 0)  := (others => '0');
-
     signal b_eff        : unsigned(31 downto 0);         -- adder operand B: b, ~b or 0
     signal b_inv        : std_logic_vector(31 downto 0); -- FUNC[0] replicated (invert B for SUB)
     signal cin          : std_logic;                     -- adder carry-in
     signal sum34        : unsigned(33 downto 0);         -- 2-operand adder with cin folded at bit 0
     signal sum33        : std_logic_vector(32 downto 0); -- shared adder/subtractor output
-    signal sh_rev       : std_logic;                     -- 1 = SHR (reverse in and out)
-    signal sh_in        : std_logic_vector(31 downto 0);
-    signal sh_s0        : std_logic_vector(32 downto 0); -- explicit 5-stage 33-bit left barrel shifter
-    signal sh_s1        : std_logic_vector(32 downto 0);
-    signal sh_s2        : std_logic_vector(32 downto 0);
-    signal sh_s3        : std_logic_vector(32 downto 0);
-    signal sh_s4        : std_logic_vector(32 downto 0);
-    signal sh_s5        : std_logic_vector(32 downto 0);
+    signal eff_s        : std_logic_vector(4 downto 0);  -- SHL: b[4:0], SHR: 31 - b[4:0]
+    signal sh_mask      : unsigned(31 downto 0);         -- 2**eff_s one-hot multiplier operand
+    signal sh_prod      : unsigned(63 downto 0);         -- 32x32 DSP product
     signal logic_pass_b : std_logic_vector(31 downto 0); -- factored AND / NOT / PASS B pre-mux
     signal res_sel      : std_logic_vector(1 downto 0);  -- 00=adder, 01=SHL, 10=SHR, 11=logic_pass_b
     signal res_i        : std_logic_vector(31 downto 0);
     signal c_i          : std_logic;
+
+    attribute keep      : boolean;
+    attribute keep of sh_mask : signal is true;
+    attribute multstyle : string;
+    attribute multstyle of sh_prod : signal is "dsp";
 begin
 
     -- Shared adder/subtractor: ADD (b,0)  SUB (~b,1)  INC (0,1)
@@ -60,19 +55,16 @@ begin
     sum34 <= ('0' & unsigned(a) & cin) + ('0' & b_eff & cin);
     sum33 <= std_logic_vector(sum34(33 downto 1));
 
-    -- Shared reversible 5-stage barrel shifter: SHR = reverse in, shift left, reverse in final mux
-    sh_rev <= func(2);
+    -- Unified 32x32 DSP barrel shifter:
+    --   SHL (func(2)=0): eff_s = s      -> a * 2^s      -> result = sh_prod(31 downto 0), C = sh_prod(32)
+    --   SHR (func(2)=1): eff_s = 31 - s -> a * 2^(31-s) -> result = sh_prod(62 downto 31)
+    eff_s <= (not b(4 downto 0)) when func(2) = '1' else b(4 downto 0);
 
-    rev_in_gen : for i in 0 to 31 generate
-        sh_in(i) <= a(31 - i) when sh_rev = '1' else a(i);
-    end generate rev_in_gen;
+    onehot_gen : for i in 0 to 31 generate
+        sh_mask(i) <= '1' when eff_s = std_logic_vector(to_unsigned(i, 5)) else '0';
+    end generate onehot_gen;
 
-    sh_s0 <= '0' & sh_in;
-    sh_s1 <= (sh_s0(16 downto 0) & Z16) when b(4) = '1' else sh_s0;
-    sh_s2 <= (sh_s1(24 downto 0) & Z8)  when b(3) = '1' else sh_s1;
-    sh_s3 <= (sh_s2(28 downto 0) & Z4)  when b(2) = '1' else sh_s2;
-    sh_s4 <= (sh_s3(30 downto 0) & Z2)  when b(1) = '1' else sh_s3;
-    sh_s5 <= (sh_s4(31 downto 0) & '0') when b(0) = '1' else sh_s4;
+    sh_prod <= unsigned(a) * sh_mask;
 
     -- Factored 4-input pre-mux for AND (100), NOT (101), PASS B (111)
     logic_pass_b <= (a and b) when func(1 downto 0) = "00" else
@@ -87,14 +79,14 @@ begin
     res_mux_gen : for i in 0 to 31 generate
         with res_sel select
             res_i(i) <= sum33(i)        when "00",
-                        sh_s5(i)        when "01",
-                        sh_s5(31 - i)   when "10",
+                        sh_prod(i)      when "01",
+                        sh_prod(i + 31) when "10",
                         logic_pass_b(i) when others;
     end generate res_mux_gen;
 
     -- Carry select: adder carry-out, SHL shifted-out bit, else 0
-    c_i <= '0'       when func(2) = '1' else
-           sh_s5(32) when func(1 downto 0) = "11" else
+    c_i <= '0'         when func(2) = '1' else
+           sh_prod(32) when func(1 downto 0) = "11" else
            sum33(32);
 
     result <= res_i;
