@@ -144,7 +144,7 @@ begin
         alias swp_ex1_ex2_val    : std_logic_vector(31 downto 0) is << signal .adversarial_processor_tb.dut_swp.ex1_ex2_calc_value : std_logic_vector(31 downto 0) >>;
         alias swp_ex2_mem_val    : std_logic_vector(31 downto 0) is << signal .adversarial_processor_tb.dut_swp.ex2_mem_calc_value : std_logic_vector(31 downto 0) >>;
         alias swp_id_ex1_rd1     : std_logic_vector(31 downto 0) is << signal .adversarial_processor_tb.dut_swp.id_ex1_read_data1 : std_logic_vector(31 downto 0) >>;
-        alias swp_id_ex1_imm     : std_logic_vector(31 downto 0) is << signal .adversarial_processor_tb.dut_swp.id_ex1_imm32 : std_logic_vector(31 downto 0) >>;
+        alias swp_id_ex1_imm     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_swp.id_ex1_imm : std_logic_vector(11 downto 0) >>;
 
         -- DUT 2 aliases
         alias vn_rst_eff         : std_logic is << signal .adversarial_processor_tb.dut_vn.rst_eff : std_logic >>;
@@ -164,7 +164,8 @@ begin
         alias int_sp_val         : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.sp_val : std_logic_vector(11 downto 0) >>;
         alias int_hlt_halted     : std_logic is << signal .adversarial_processor_tb.dut_int.hlt_halted : std_logic >>;
         alias int_if_id_pc       : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.if_id_pc : std_logic_vector(11 downto 0) >>;
-        alias int_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
+        alias int_ex1_ex2_pc     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_int.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
+        signal int_ex2_mem_pc    : std_logic_vector(11 downto 0) := (others => '0');
         alias int_ex2_mem_m      : std_logic_vector(2 downto 0) is << signal .adversarial_processor_tb.dut_int.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias int_ex2_mem_hwint  : std_logic is << signal .adversarial_processor_tb.dut_int.ex2_mem_hwint : std_logic >>;
         alias int_imm32_valid    : std_logic is << signal .adversarial_processor_tb.dut_int.cu_imm32_valid : std_logic >>;
@@ -179,11 +180,21 @@ begin
         alias str_hlt_halted     : std_logic is << signal .adversarial_processor_tb.dut_str.hlt_halted : std_logic >>;
         alias str_id_ex1_ex1     : std_logic_vector(6 downto 0) is << signal .adversarial_processor_tb.dut_str.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
         alias str_cond_jump      : std_logic is << signal .adversarial_processor_tb.dut_str.cond_jump_taken : std_logic >>;
-        alias str_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_str.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
+        alias str_ex1_ex2_pc     : std_logic_vector(11 downto 0) is << signal .adversarial_processor_tb.dut_str.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
+        signal str_ex2_mem_pc    : std_logic_vector(11 downto 0) := (others => '0');
         alias str_mem_write_en   : std_logic is << signal .adversarial_processor_tb.dut_str.mem_write_en : std_logic >>;
         alias str_mem_read_data  : std_logic_vector(31 downto 0) is << signal .adversarial_processor_tb.dut_str.mem_read_data : std_logic_vector(31 downto 0) >>;
 
     begin
+
+        -- Mirror removed ex2_mem_pc pipeline stage inside TB monitor
+        ex2_mem_pc_trk : process(clk)
+        begin
+            if rising_edge(clk) then
+                int_ex2_mem_pc <= int_ex1_ex2_pc;
+                str_ex2_mem_pc <= str_ex1_ex2_pc;
+            end if;
+        end process ex2_mem_pc_trk;
 
         stim : process
             variable cycles   : integer;

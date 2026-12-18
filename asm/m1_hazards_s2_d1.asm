@@ -100,7 +100,7 @@ start:
     NOP                         # 0x067
     NOP                         # 0x068
     NOP                         # 0x069
-    MOV  R0, R1                 # 0x06A: S2 read of R0 -> R1 = 53 (0x35)
+    MOV  R1, R0                 # 0x06A: S2 read of R0 -> R1 = 53 (0x35)
     NOP                         # 0x06B
     NOP                         # 0x06C
     NOP                         # 0x06D

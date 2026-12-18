@@ -212,7 +212,7 @@ architecture structural of processor is
             flush        : in  std_logic;
             read_data1_i : in  std_logic_vector(31 downto 0);
             read_data2_i : in  std_logic_vector(31 downto 0);
-            imm32_i      : in  std_logic_vector(31 downto 0);
+            imm_i        : in  std_logic_vector(11 downto 0);
             pc_i         : in  std_logic_vector(11 downto 0);
             a_i          : in  std_logic_vector(2 downto 0);
             b_i          : in  std_logic_vector(2 downto 0);
@@ -225,7 +225,7 @@ architecture structural of processor is
             wb_i         : in  std_logic_vector(1 downto 0);
             read_data1_o : out std_logic_vector(31 downto 0);
             read_data2_o : out std_logic_vector(31 downto 0);
-            imm32_o      : out std_logic_vector(31 downto 0);
+            imm_o        : out std_logic_vector(11 downto 0);
             pc_o         : out std_logic_vector(11 downto 0);
             a_o          : out std_logic_vector(2 downto 0);
             b_o          : out std_logic_vector(2 downto 0);
@@ -246,7 +246,6 @@ architecture structural of processor is
             flush        : in  std_logic;
             calc_value_i : in  std_logic_vector(31 downto 0);
             read_data1_i : in  std_logic_vector(11 downto 0);
-            read_data2_i : in  std_logic_vector(31 downto 0);
             imm_i        : in  std_logic_vector(11 downto 0);
             pc_i         : in  std_logic_vector(11 downto 0);
             d_i          : in  std_logic_vector(2 downto 0);
@@ -257,7 +256,6 @@ architecture structural of processor is
             wb_i         : in  std_logic_vector(1 downto 0);
             calc_value_o : out std_logic_vector(31 downto 0);
             read_data1_o : out std_logic_vector(11 downto 0);
-            read_data2_o : out std_logic_vector(31 downto 0);
             imm_o        : out std_logic_vector(11 downto 0);
             pc_o         : out std_logic_vector(11 downto 0);
             d_o          : out std_logic_vector(2 downto 0);
@@ -275,8 +273,6 @@ architecture structural of processor is
             rst_eff      : in  std_logic;
             calc_value_i : in  std_logic_vector(31 downto 0);
             calc_addr_i  : in  std_logic_vector(11 downto 0);
-            read_data2_i : in  std_logic_vector(31 downto 0);
-            pc_i         : in  std_logic_vector(11 downto 0);
             ccr_i        : in  std_logic_vector(2 downto 0);
             d_i          : in  std_logic_vector(2 downto 0);
             func0_i      : in  std_logic;
@@ -285,8 +281,6 @@ architecture structural of processor is
             wb_i         : in  std_logic_vector(2 downto 0);
             calc_value_o : out std_logic_vector(31 downto 0);
             calc_addr_o  : out std_logic_vector(11 downto 0);
-            read_data2_o : out std_logic_vector(31 downto 0);
-            pc_o         : out std_logic_vector(11 downto 0);
             ccr_o        : out std_logic_vector(2 downto 0);
             d_o          : out std_logic_vector(2 downto 0);
             func0_o      : out std_logic;
@@ -362,6 +356,8 @@ architecture structural of processor is
             hlt_en           : in  std_logic;
             cond_jump_taken  : in  std_logic;
             mem_wb_ret       : in  std_logic;
+            rf_read_data2    : in  std_logic_vector(31 downto 0);
+            f2_imm32         : in  std_logic_vector(31 downto 0);
             is_swp           : in  std_logic;
             read_a           : in  std_logic;
             jump_or_call     : in  std_logic;
@@ -388,10 +384,13 @@ architecture structural of processor is
             hdu_a            : out std_logic_vector(2 downto 0);
             hdu_read_a       : out std_logic;
             func             : out std_logic_vector(2 downto 0);
+            ex1_func         : out std_logic_vector(2 downto 0);
             int_bit          : out std_logic;
             id_hwint         : out std_logic;
             uncond_jump_call : out std_logic;
             if_id_en         : out std_logic;
+            id_read_data2    : out std_logic_vector(31 downto 0);
+            id_imm12         : out std_logic_vector(11 downto 0);
             ex1_ctrl         : out std_logic_vector(6 downto 0);
             ex2_ctrl         : out std_logic;
             m_ctrl           : out std_logic_vector(2 downto 0);
@@ -406,7 +405,7 @@ architecture structural of processor is
             rst_eff_n          : in  std_logic;
             id_ex1_read_data1  : in  std_logic_vector(31 downto 0);
             id_ex1_read_data2  : in  std_logic_vector(31 downto 0);
-            id_ex1_imm32       : in  std_logic_vector(31 downto 0);
+            id_ex1_imm         : in  std_logic_vector(11 downto 0);
             id_ex1_func        : in  std_logic_vector(2 downto 0);
             id_ex1_ex1         : in  std_logic_vector(6 downto 0);
             fwd_a              : in  std_logic_vector(1 downto 0);
@@ -421,7 +420,6 @@ architecture structural of processor is
             ex1_ex2_jump_func  : in  std_logic_vector(1 downto 0);
             calc_value         : out std_logic_vector(31 downto 0);
             fwd_a_addr         : out std_logic_vector(11 downto 0);
-            fwd_b_out          : out std_logic_vector(31 downto 0);
             imm_addr           : out std_logic_vector(11 downto 0);
             ccr_out            : out std_logic_vector(2 downto 0);
             out_port           : out std_logic_vector(31 downto 0)
@@ -432,9 +430,11 @@ architecture structural of processor is
         port(
             ex1_ex2_read_data1 : in  std_logic_vector(11 downto 0);
             ex1_ex2_imm        : in  std_logic_vector(11 downto 0);
+            ex1_ex2_pc         : in  std_logic_vector(11 downto 0);
             ex1_ex2_func       : in  std_logic_vector(2 downto 0);
+            ex1_ex2_hwint      : in  std_logic;
             ex1_ex2_cond_jump  : in  std_logic;
-            ex1_ex2_ret_rti    : in  std_logic;
+            ex1_ex2_m          : in  std_logic_vector(2 downto 0);
             ex1_ex2_wb         : in  std_logic_vector(1 downto 0);
             ccr                : in  std_logic_vector(2 downto 0);
             cond_jump_taken    : out std_logic;
@@ -448,12 +448,10 @@ architecture structural of processor is
         port(
             clk                : in  std_logic;
             rst_eff_n          : in  std_logic;
+            ex2_mem_calc_value : in  std_logic_vector(31 downto 0);
             ex2_mem_calc_addr  : in  std_logic_vector(11 downto 0);
-            ex2_mem_read_data2 : in  std_logic_vector(31 downto 0);
-            ex2_mem_pc         : in  std_logic_vector(11 downto 0);
             ex2_mem_ccr        : in  std_logic_vector(2 downto 0);
             ex2_mem_func0      : in  std_logic;
-            ex2_mem_hwint      : in  std_logic;
             ex2_mem_m          : in  std_logic_vector(2 downto 0);
             mem_addr           : out std_logic_vector(11 downto 0);
             store_data         : out std_logic_vector(31 downto 0);
@@ -517,11 +515,14 @@ architecture structural of processor is
     signal hdu_if_id_a     : std_logic_vector(2 downto 0);
     signal hdu_read_a      : std_logic;
     signal id_func         : std_logic_vector(2 downto 0);
+    signal id_ex1_func_in  : std_logic_vector(2 downto 0);
     signal id_int_bit      : std_logic;
     signal id_hwint        : std_logic;
     signal uncond_jump_call: std_logic;
     signal rf_read_data1   : std_logic_vector(31 downto 0);
     signal rf_read_data2   : std_logic_vector(31 downto 0);
+    signal id_read_data2   : std_logic_vector(31 downto 0);
+    signal id_imm12        : std_logic_vector(11 downto 0);
 
     -- Control Unit outputs
     signal cu_imm32_valid  : std_logic;
@@ -567,7 +568,7 @@ architecture structural of processor is
     -- ID/EX1 & Execute-1
     signal id_ex1_read_data1 : std_logic_vector(31 downto 0);
     signal id_ex1_read_data2 : std_logic_vector(31 downto 0);
-    signal id_ex1_imm32      : std_logic_vector(31 downto 0);
+    signal id_ex1_imm        : std_logic_vector(11 downto 0);
     signal id_ex1_pc         : std_logic_vector(11 downto 0);
     signal id_ex1_a          : std_logic_vector(2 downto 0);
     signal id_ex1_b          : std_logic_vector(2 downto 0);
@@ -584,14 +585,12 @@ architecture structural of processor is
     signal fwd_b             : std_logic_vector(1 downto 0);
     signal ex1_calc_value    : std_logic_vector(31 downto 0);
     signal ex1_fwd_a_addr    : std_logic_vector(11 downto 0);
-    signal ex1_fwd_b_val     : std_logic_vector(31 downto 0);
     signal ex1_imm_addr      : std_logic_vector(11 downto 0);
     signal ccr_val           : std_logic_vector(2 downto 0);
 
     -- EX1/EX2 & Execute-2
     signal ex1_ex2_calc_value : std_logic_vector(31 downto 0);
     signal ex1_ex2_read_data1 : std_logic_vector(11 downto 0);
-    signal ex1_ex2_read_data2 : std_logic_vector(31 downto 0);
     signal ex1_ex2_imm        : std_logic_vector(11 downto 0);
     signal ex1_ex2_pc         : std_logic_vector(11 downto 0);
     signal ex1_ex2_d          : std_logic_vector(2 downto 0);
@@ -610,8 +609,6 @@ architecture structural of processor is
     -- EX2/MEM & Memory Stage
     signal ex2_mem_calc_value : std_logic_vector(31 downto 0);
     signal ex2_mem_calc_addr  : std_logic_vector(11 downto 0);
-    signal ex2_mem_read_data2 : std_logic_vector(31 downto 0);
-    signal ex2_mem_pc         : std_logic_vector(11 downto 0);
     signal ex2_mem_ccr        : std_logic_vector(2 downto 0);
     signal ex2_mem_d          : std_logic_vector(2 downto 0);
     signal ex2_mem_func0      : std_logic;
@@ -911,6 +908,8 @@ begin
             hlt_en           => hlt_en,
             cond_jump_taken  => branch_recovery_control,
             mem_wb_ret       => mem_wb_ret_rti,
+            rf_read_data2    => rf_read_data2,
+            f2_imm32         => f2_imm32,
             is_swp           => cu_is_swp,
             read_a           => cu_read_a,
             jump_or_call     => cu_jump_or_call,
@@ -937,10 +936,13 @@ begin
             hdu_a            => hdu_if_id_a,
             hdu_read_a       => hdu_read_a,
             func             => id_func,
+            ex1_func         => id_ex1_func_in,
             int_bit          => id_int_bit,
             id_hwint         => id_hwint,
             uncond_jump_call => uncond_jump_call,
             if_id_en         => if_id_en,
+            id_read_data2    => id_read_data2,
+            id_imm12         => id_imm12,
             ex1_ctrl         => id_ex1_ctrl,
             ex2_ctrl         => id_ex2_ctrl,
             m_ctrl           => id_m_ctrl,
@@ -1008,7 +1010,7 @@ begin
             flush_mem_wb       => open
         );
 
-    -- Decode RET/RTI from 3-bit M bundle ("101") for HDU & EX2
+    -- Decode RET/RTI from 3-bit M bundle ("101") for HDU
     id_ex1_ret_rti  <= '1' when id_ex1_m  = "101" else '0';
     ex1_ex2_ret_rti <= '1' when ex1_ex2_m = "101" else '0';
 
@@ -1021,13 +1023,13 @@ begin
             rst_eff      => rst_eff,
             flush        => flush_id_ex1,
             read_data1_i => rf_read_data1,
-            read_data2_i => rf_read_data2,
-            imm32_i      => f2_imm32,
+            read_data2_i => id_read_data2,
+            imm_i        => id_imm12,
             pc_i         => if_id_pc,
             a_i          => id_a,
             b_i          => id_b,
             d_i          => id_d,
-            func_i       => id_func,
+            func_i       => id_ex1_func_in,
             hwint_i      => id_hwint,
             ex1_i        => id_ex1_ctrl,
             ex2_i        => id_ex2_ctrl,
@@ -1035,7 +1037,7 @@ begin
             wb_i         => id_wb_ctrl,
             read_data1_o => id_ex1_read_data1,
             read_data2_o => id_ex1_read_data2,
-            imm32_o      => id_ex1_imm32,
+            imm_o        => id_ex1_imm,
             pc_o         => id_ex1_pc,
             a_o          => id_ex1_a,
             b_o          => id_ex1_b,
@@ -1075,7 +1077,7 @@ begin
             rst_eff_n          => rst_eff_n,
             id_ex1_read_data1  => id_ex1_read_data1,
             id_ex1_read_data2  => id_ex1_read_data2,
-            id_ex1_imm32       => id_ex1_imm32,
+            id_ex1_imm         => id_ex1_imm,
             id_ex1_func        => id_ex1_func,
             id_ex1_ex1         => id_ex1_ex1,
             fwd_a              => fwd_a,
@@ -1090,7 +1092,6 @@ begin
             ex1_ex2_jump_func  => ex1_ex2_func(2 downto 1),
             calc_value         => ex1_calc_value,
             fwd_a_addr         => ex1_fwd_a_addr,
-            fwd_b_out          => ex1_fwd_b_val,
             imm_addr           => ex1_imm_addr,
             ccr_out            => ccr_val,
             out_port           => out_port
@@ -1106,7 +1107,6 @@ begin
             flush        => flush_ex1_ex2,
             calc_value_i => ex1_calc_value,
             read_data1_i => ex1_fwd_a_addr,
-            read_data2_i => ex1_fwd_b_val,
             imm_i        => ex1_imm_addr,
             pc_i         => id_ex1_pc,
             d_i          => id_ex1_d,
@@ -1117,7 +1117,6 @@ begin
             wb_i         => id_ex1_wb,
             calc_value_o => ex1_ex2_calc_value,
             read_data1_o => ex1_ex2_read_data1,
-            read_data2_o => ex1_ex2_read_data2,
             imm_o        => ex1_ex2_imm,
             pc_o         => ex1_ex2_pc,
             d_o          => ex1_ex2_d,
@@ -1132,9 +1131,11 @@ begin
         port map(
             ex1_ex2_read_data1 => ex1_ex2_read_data1,
             ex1_ex2_imm        => ex1_ex2_imm,
+            ex1_ex2_pc         => ex1_ex2_pc,
             ex1_ex2_func       => ex1_ex2_func,
+            ex1_ex2_hwint      => ex1_ex2_hwint,
             ex1_ex2_cond_jump  => ex1_ex2_ex2,
-            ex1_ex2_ret_rti    => ex1_ex2_ret_rti,
+            ex1_ex2_m          => ex1_ex2_m,
             ex1_ex2_wb         => ex1_ex2_wb,
             ccr                => ccr_val,
             cond_jump_taken    => cond_jump_taken,
@@ -1152,8 +1153,6 @@ begin
             rst_eff      => rst_eff,
             calc_value_i => ex1_ex2_calc_value,
             calc_addr_i  => ex2_calc_addr,
-            read_data2_i => ex1_ex2_read_data2,
-            pc_i         => ex1_ex2_pc,
             ccr_i        => ccr_val,
             d_i          => ex1_ex2_d,
             func0_i      => ex1_ex2_func(0),
@@ -1162,8 +1161,6 @@ begin
             wb_i         => ex2_wb_out,
             calc_value_o => ex2_mem_calc_value,
             calc_addr_o  => ex2_mem_calc_addr,
-            read_data2_o => ex2_mem_read_data2,
-            pc_o         => ex2_mem_pc,
             ccr_o        => ex2_mem_ccr,
             d_o          => ex2_mem_d,
             func0_o      => ex2_mem_func0,
@@ -1176,12 +1173,10 @@ begin
         port map(
             clk                => clk,
             rst_eff_n          => rst_eff_n,
+            ex2_mem_calc_value => ex2_mem_calc_value,
             ex2_mem_calc_addr  => ex2_mem_calc_addr,
-            ex2_mem_read_data2 => ex2_mem_read_data2,
-            ex2_mem_pc         => ex2_mem_pc,
             ex2_mem_ccr        => ex2_mem_ccr,
             ex2_mem_func0      => ex2_mem_func0,
-            ex2_mem_hwint      => ex2_mem_hwint,
             ex2_mem_m          => ex2_mem_m,
             mem_addr           => mem_stage_addr,
             store_data         => mem_store_data,

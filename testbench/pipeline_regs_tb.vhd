@@ -19,8 +19,8 @@ architecture tb of pipeline_regs_tb is
     signal ii_pc_in, ii_pc : std_logic_vector(11 downto 0);
     -- ---------------- id_ex1_reg ----------------
     signal ie_rst, ie_flush : std_logic := '0';
-    signal ie_rd1_i, ie_rd2_i, ie_imm_i, ie_rd1_o, ie_rd2_o, ie_imm_o : std_logic_vector(31 downto 0);
-    signal ie_pc_i, ie_pc_o : std_logic_vector(11 downto 0);
+    signal ie_rd1_i, ie_rd2_i, ie_rd1_o, ie_rd2_o : std_logic_vector(31 downto 0);
+    signal ie_imm_i, ie_imm_o, ie_pc_i, ie_pc_o : std_logic_vector(11 downto 0);
     signal ie_a_i, ie_b_i, ie_d_i, ie_f_i, ie_a_o, ie_b_o, ie_d_o, ie_f_o : std_logic_vector(2 downto 0);
     signal ie_hw_i, ie_hw_o, ie_x2_i, ie_x2_o : std_logic;
     signal ie_x1_i, ie_x1_o : std_logic_vector(6 downto 0);
@@ -28,7 +28,7 @@ architecture tb of pipeline_regs_tb is
     signal ie_wb_i, ie_wb_o : std_logic_vector(1 downto 0);
     -- ---------------- ex1_ex2_reg ----------------
     signal ee_rst, ee_flush : std_logic := '0';
-    signal ee_cv_i, ee_cv_o, ee_rd2_i, ee_rd2_o : std_logic_vector(31 downto 0);
+    signal ee_cv_i, ee_cv_o : std_logic_vector(31 downto 0);
     signal ee_rd1_i, ee_rd1_o, ee_imm_i, ee_imm_o, ee_pc_i, ee_pc_o : std_logic_vector(11 downto 0);
     signal ee_d_i, ee_d_o, ee_f_i, ee_f_o : std_logic_vector(2 downto 0);
     signal ee_hw_i, ee_hw_o, ee_x2_i, ee_x2_o : std_logic;
@@ -36,8 +36,8 @@ architecture tb of pipeline_regs_tb is
     signal ee_wb_i, ee_wb_o : std_logic_vector(1 downto 0);
     -- ---------------- ex2_mem_reg ----------------
     signal em_rst : std_logic := '0';
-    signal em_cv_i, em_cv_o, em_rd2_i, em_rd2_o : std_logic_vector(31 downto 0);
-    signal em_ca_i, em_ca_o, em_pc_i, em_pc_o : std_logic_vector(11 downto 0);
+    signal em_cv_i, em_cv_o : std_logic_vector(31 downto 0);
+    signal em_ca_i, em_ca_o : std_logic_vector(11 downto 0);
     signal em_ccr_i, em_ccr_o, em_d_i, em_d_o : std_logic_vector(2 downto 0);
     signal em_f0_i, em_f0_o, em_hw_i, em_hw_o : std_logic;
     signal em_m_i, em_m_o : std_logic_vector(2 downto 0);
@@ -61,16 +61,16 @@ architecture tb of pipeline_regs_tb is
                                  + ie_a_o'length + ie_b_o'length + ie_d_o'length + ie_f_o'length
                                  + 1 + ie_x1_o'length + 1 + ie_m_o'length
                                  + ie_wb_o'length;
-    constant W_EE_IN  : integer := ee_cv_i'length + ee_rd1_i'length + ee_rd2_i'length + ee_imm_i'length
+    constant W_EE_IN  : integer := ee_cv_i'length + ee_rd1_i'length + ee_imm_i'length
                                  + ee_pc_i'length + ee_d_i'length + ee_f_i'length + 1
                                  + 1 + ee_m_i'length + ee_wb_i'length;
-    constant W_EE_OUT : integer := ee_cv_o'length + ee_rd1_o'length + ee_rd2_o'length + ee_imm_o'length
+    constant W_EE_OUT : integer := ee_cv_o'length + ee_rd1_o'length + ee_imm_o'length
                                  + ee_pc_o'length + ee_d_o'length + ee_f_o'length + 1
                                  + 1 + ee_m_o'length + ee_wb_o'length;
-    constant W_EM_IN  : integer := em_cv_i'length + em_ca_i'length + em_rd2_i'length + em_pc_i'length
+    constant W_EM_IN  : integer := em_cv_i'length + em_ca_i'length
                                  + em_ccr_i'length + em_d_i'length + 1 + 1
                                  + em_m_i'length + em_wb_i'length;
-    constant W_EM_OUT : integer := em_cv_o'length + em_ca_o'length + em_rd2_o'length + em_pc_o'length
+    constant W_EM_OUT : integer := em_cv_o'length + em_ca_o'length
                                  + em_ccr_o'length + em_d_o'length + 1 + 1
                                  + em_m_o'length + em_wb_o'length;
     constant W_MW_IN  : integer := mw_cv_i'length + mw_d_i'length + mw_wb_i'length + 1
@@ -130,27 +130,27 @@ begin
               instr_in => ii_instr_in, pc_in => ii_pc_in, instr => ii_instr, pc => ii_pc);
 
     u_ie : entity work.id_ex1_reg port map(clk => clk, rst_eff => ie_rst, flush => ie_flush,
-              read_data1_i => ie_rd1_i, read_data2_i => ie_rd2_i, imm32_i => ie_imm_i, pc_i => ie_pc_i,
+              read_data1_i => ie_rd1_i, read_data2_i => ie_rd2_i, imm_i => ie_imm_i, pc_i => ie_pc_i,
               a_i => ie_a_i, b_i => ie_b_i, d_i => ie_d_i, func_i => ie_f_i, hwint_i => ie_hw_i,
               ex1_i => ie_x1_i, ex2_i => ie_x2_i, m_i => ie_m_i, wb_i => ie_wb_i,
-              read_data1_o => ie_rd1_o, read_data2_o => ie_rd2_o, imm32_o => ie_imm_o, pc_o => ie_pc_o,
+              read_data1_o => ie_rd1_o, read_data2_o => ie_rd2_o, imm_o => ie_imm_o, pc_o => ie_pc_o,
               a_o => ie_a_o, b_o => ie_b_o, d_o => ie_d_o, func_o => ie_f_o, hwint_o => ie_hw_o,
               ex1_o => ie_x1_o, ex2_o => ie_x2_o, m_o => ie_m_o, wb_o => ie_wb_o);
 
     u_ee : entity work.ex1_ex2_reg port map(clk => clk, rst_eff => ee_rst, flush => ee_flush,
-              calc_value_i => ee_cv_i, read_data1_i => ee_rd1_i, read_data2_i => ee_rd2_i,
+              calc_value_i => ee_cv_i, read_data1_i => ee_rd1_i,
               imm_i => ee_imm_i, pc_i => ee_pc_i, d_i => ee_d_i, func_i => ee_f_i,
               hwint_i => ee_hw_i, ex2_i => ee_x2_i, m_i => ee_m_i, wb_i => ee_wb_i,
-              calc_value_o => ee_cv_o, read_data1_o => ee_rd1_o, read_data2_o => ee_rd2_o,
+              calc_value_o => ee_cv_o, read_data1_o => ee_rd1_o,
               imm_o => ee_imm_o, pc_o => ee_pc_o, d_o => ee_d_o, func_o => ee_f_o,
               hwint_o => ee_hw_o, ex2_o => ee_x2_o, m_o => ee_m_o, wb_o => ee_wb_o);
 
     u_em : entity work.ex2_mem_reg port map(clk => clk, rst_eff => em_rst,
-              calc_value_i => em_cv_i, calc_addr_i => em_ca_i, read_data2_i => em_rd2_i,
-              pc_i => em_pc_i, ccr_i => em_ccr_i, d_i => em_d_i, func0_i => em_f0_i,
+              calc_value_i => em_cv_i, calc_addr_i => em_ca_i,
+              ccr_i => em_ccr_i, d_i => em_d_i, func0_i => em_f0_i,
               hwint_i => em_hw_i, m_i => em_m_i, wb_i => em_wb_i,
-              calc_value_o => em_cv_o, calc_addr_o => em_ca_o, read_data2_o => em_rd2_o,
-              pc_o => em_pc_o, ccr_o => em_ccr_o, d_o => em_d_o, func0_o => em_f0_o,
+              calc_value_o => em_cv_o, calc_addr_o => em_ca_o,
+              ccr_o => em_ccr_o, d_o => em_d_o, func0_o => em_f0_o,
               hwint_o => em_hw_o, m_o => em_m_o, wb_o => em_wb_o);
 
     u_mw : entity work.mem_wb_reg port map(clk => clk, rst_eff => mw_rst,
@@ -309,7 +309,7 @@ begin
             end case;
             clr := r or fl;
             ie_rst <= r; ie_flush <= fl;
-            ie_rd1_i <= fld(n, 10, 32); ie_rd2_i <= fld(n, 11, 32); ie_imm_i <= fld(n, 12, 32);
+            ie_rd1_i <= fld(n, 10, 32); ie_rd2_i <= fld(n, 11, 32); ie_imm_i <= fld(n, 12, 12);
             ie_pc_i  <= fld(n, 13, 12);
             ie_a_i <= fld(n, 14, 3); ie_b_i <= fld(n, 15, 3); ie_d_i <= fld(n, 16, 3);
             ie_f_i <= fld(n, 17, 3);
@@ -321,7 +321,7 @@ begin
             -- data fields are never cleared
             cmp("read_data1", ie_rd1_o, fld(n, 10, 32), n);
             cmp("read_data2", ie_rd2_o, fld(n, 11, 32), n);
-            cmp("imm32", ie_imm_o, fld(n, 12, 32), n);
+            cmp("imm12", ie_imm_o, fld(n, 12, 12), n);
             cmp("pc", ie_pc_o, fld(n, 13, 12), n);
             cmp("a", ie_a_o, fld(n, 14, 3), n);
             cmp("b", ie_b_o, fld(n, 15, 3), n);
@@ -382,7 +382,7 @@ begin
             end case;
             clr := r or fl;
             ee_rst <= r; ee_flush <= fl;
-            ee_cv_i <= fld(n, 30, 32); ee_rd1_i <= fld(n, 31, 12); ee_rd2_i <= fld(n, 32, 32);
+            ee_cv_i <= fld(n, 30, 32); ee_rd1_i <= fld(n, 31, 12);
             ee_imm_i <= fld(n, 33, 12); ee_pc_i <= fld(n, 34, 12);
             ee_d_i <= fld(n, 35, 3); ee_f_i <= fld(n, 36, 3);
             ee_hw_i <= fb(n, 37); ee_x2_i <= fb(n, 38);
@@ -391,7 +391,6 @@ begin
             wait for 1 ns;
             cmp("calc_value", ee_cv_o, fld(n, 30, 32), n);
             cmp("read_data1", ee_rd1_o, fld(n, 31, 12), n);
-            cmp("read_data2", ee_rd2_o, fld(n, 32, 32), n);
             cmp("imm", ee_imm_o, fld(n, 33, 12), n);
             cmp("pc", ee_pc_o, fld(n, 34, 12), n);
             cmp("d", ee_d_o, fld(n, 35, 3), n);
@@ -441,16 +440,14 @@ begin
         for n in 0 to 119 loop
             if n = 0 or (n mod 4) = 2 then r := '1'; else r := '0'; end if;
             em_rst <= r;
-            em_cv_i <= fld(n, 50, 32); em_ca_i <= fld(n, 51, 12); em_rd2_i <= fld(n, 52, 32);
-            em_pc_i <= fld(n, 53, 12); em_ccr_i <= fld(n, 54, 3); em_d_i <= fld(n, 55, 3);
+            em_cv_i <= fld(n, 50, 32); em_ca_i <= fld(n, 51, 12);
+            em_ccr_i <= fld(n, 54, 3); em_d_i <= fld(n, 55, 3);
             em_f0_i <= fb(n, 56); em_hw_i <= fb(n, 57);
             em_m_i <= fld(n, 58, 3); em_wb_i <= fld(n, 59, 3);
             wait until rising_edge(clk);
             wait for 1 ns;
             cmp("calc_value", em_cv_o, fld(n, 50, 32), n);
             cmp("calc_addr", em_ca_o, fld(n, 51, 12), n);
-            cmp("read_data2", em_rd2_o, fld(n, 52, 32), n);
-            cmp("pc", em_pc_o, fld(n, 53, 12), n);
             cmp("ccr", em_ccr_o, fld(n, 54, 3), n);
             cmp("d", em_d_o, fld(n, 55, 3), n);
             cmp1("func0", em_f0_o, fb(n, 56), n);
@@ -537,17 +534,17 @@ begin
     begin
         wchk("pc_f2_reg in",  W_PF_IN, 13);  wchk("pc_f2_reg out", W_PF_OUT, 13);
         wchk("if_id_reg in",  W_II_IN, 44);  wchk("if_id_reg out", W_II_OUT, 44);
-        wchk("id_ex1_reg in", W_IE_IN, 134); wchk("id_ex1_reg out", W_IE_OUT, 134);
-        wchk("ex1_ex2_reg in", W_EE_IN, 113); wchk("ex1_ex2_reg out", W_EE_OUT, 113);
-        wchk("ex2_mem_reg in", W_EM_IN, 102); wchk("ex2_mem_reg out", W_EM_OUT, 102);
+        wchk("id_ex1_reg in", W_IE_IN, 114); wchk("id_ex1_reg out", W_IE_OUT, 114);
+        wchk("ex1_ex2_reg in", W_EE_IN, 81); wchk("ex1_ex2_reg out", W_EE_OUT, 81);
+        wchk("ex2_mem_reg in", W_EM_IN, 58); wchk("ex2_mem_reg out", W_EM_OUT, 58);
         wchk("mem_wb_reg in", W_MW_IN, 40);  wchk("mem_wb_reg out", W_MW_OUT, 40);
         wchk("pc_f2 address field", pf_pc'length, 12);
         wchk("if_id pc field", ii_pc'length, 12);
         wchk("id_ex1 pc field", ie_pc_o'length, 12);
+        wchk("id_ex1 imm field", ie_imm_o'length, 12);
         wchk("ex1_ex2 pc field", ee_pc_o'length, 12);
         wchk("ex1_ex2 read_data1 field", ee_rd1_o'length, 12);
         wchk("ex1_ex2 imm field", ee_imm_o'length, 12);
-        wchk("ex2_mem pc field", em_pc_o'length, 12);
         wchk("ex2_mem calc_addr field", em_ca_o'length, 12);
         wait until d_pf and d_ii and d_ie and d_ee and d_em and d_mw;
         wait for 2 ns;

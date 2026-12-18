@@ -185,7 +185,7 @@ begin
         alias mem_id_ex1_ex1     : std_logic_vector(6 downto 0) is << signal .m2_tb.dut_mem.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
         alias mem_id_ex1_m       : std_logic_vector(2 downto 0) is << signal .m2_tb.dut_mem.id_ex1_m : std_logic_vector(2 downto 0) >>;
         alias mem_ex1_ex2_pc     : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
-        alias mem_ex2_mem_pc     : std_logic_vector(11 downto 0) is << signal .m2_tb.dut_mem.ex2_mem_pc : std_logic_vector(11 downto 0) >>;
+        signal mem_ex2_mem_pc    : std_logic_vector(11 downto 0) := (others => '0');
         alias mem_ex2_mem_m      : std_logic_vector(2 downto 0) is << signal .m2_tb.dut_mem.ex2_mem_m : std_logic_vector(2 downto 0) >>;
         alias mem_fwd_a          : std_logic_vector(1 downto 0) is << signal .m2_tb.dut_mem.fwd_a : std_logic_vector(1 downto 0) >>;
         alias mem_fwd_b          : std_logic_vector(1 downto 0) is << signal .m2_tb.dut_mem.fwd_b : std_logic_vector(1 downto 0) >>;
@@ -202,6 +202,14 @@ begin
         alias mem_store_data     : std_logic_vector(31 downto 0) is << signal .m2_tb.dut_mem.mem_store_data : std_logic_vector(31 downto 0) >>;
         alias mem_read_data      : std_logic_vector(31 downto 0) is << signal .m2_tb.dut_mem.mem_read_data : std_logic_vector(31 downto 0) >>;
     begin
+
+        -- Mirror removed ex2_mem_pc pipeline stage inside TB monitor
+        mem_pc_trk : process(clk)
+        begin
+            if rising_edge(clk) then
+                mem_ex2_mem_pc <= mem_ex1_ex2_pc;
+            end if;
+        end process mem_pc_trk;
 
         -- Continuous U/X monitor & spurious INT guard after reset
         x_monitor : process(clk)

@@ -11,7 +11,7 @@
 |---|---|---|---|---|
 | **S1** | Structural | Von-Neumann `Mem` collision (`Fetch` vs `EX2/MEM.MemoryOP`) | `MUX[Db-3]` grants `Mem` to `MEM`; `F2_invalid` flushes `Mux[Z-82]` (`~IS_SWP?`); `PC_EN` freezes `PC`; `W8_IMM32` / `Retry_INT` recovers `F2` | 1 cycle (0 if masked behind redirect) |
 | **S2** | Structural | `RegFile` same-cycle write + read (4-instruction WB-to-ID gap) | `RegFile` writes on `falling_edge(clk)` (1st half) and reads combinationally (2nd half) into `rising_edge` `ID/EX1` | **0 cycles** |
-| **S3** | Structural | Single write port on 2-register `SWAP Rsrc, Rdst` | Cycle 1 issues `MOV Rsrc, Rdst`; `MUX[-103]` injects internal `MOVS Rdst, Rsrc` into `IF/ID`; `PC_F2` re-fetches `PC+1` | 1 cycle (2 issue cycles total) |
+| **S3** | Structural | Single write port on 2-register `SWAP Rsrc, Rdst` | Cycle 1 issues `MOV Rdst, Rsrc`; `MUX[-103]` injects internal `MOVS Rsrc, Rdst` into `IF/ID`; `PC_F2` re-fetches `PC+1` | 1 cycle (2 issue cycles total) |
 | **D1** | Data | EX1 ALU / `IN` → dependent instruction RAW hazard (1–3 slots apart) | `FORWARDING UNIT` (`EX1/EX2 > EX2/MEM > MEM/WB`) via `MUX[-240]`/`[-245]`; `IN` executes in EX1 (`PASS B`) | **0 cycles** |
 | **D2** | Data | Premature forwarding from in-flight `LDD` / `POP` | `EX1/EX2.MemToReg` and `EX2/MEM.MemToReg` suppress `EX1/EX2` and `EX2/MEM` forwarding until `MEM/WB` | Guard (`0` false values) |
 | **D3** | Data | 3-stage `LDD`/`POP` Load-Use stall + false `R0` (`000`) stalls | 3-stage check (`ID/EX1`, `EX1/EX2`, `EX2/MEM` `MemToReg & D=A/B`) qualified by `CU.ReadA`/`ReadB`; freezes `IF/ID`, bubbles `ID/EX1`, re-fetches `PC_F2` | 1–3 cycles (until `MEM/WB`) |
