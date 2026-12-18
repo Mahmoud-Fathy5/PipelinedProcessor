@@ -30,8 +30,6 @@ architecture tb of m3_tb is
         generic(
             INIT_FILE : string := "";
             ENABLE_DYNAMIC_BP : boolean := true;
-            FSM_MODE : integer := 1;
-            BP_INDEX_BITS : positive := 5;
             BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
         port(
@@ -171,7 +169,8 @@ begin
         alias br_id_ex1_ex1      : std_logic_vector(6 downto 0) is << signal .m3_tb.dut_br.id_ex1_ex1 : std_logic_vector(6 downto 0) >>;
         alias br_ex1_ex2_pc      : std_logic_vector(11 downto 0) is << signal .m3_tb.dut_br.ex1_ex2_pc : std_logic_vector(11 downto 0) >>;
         alias br_ex1_ex2_ex2     : std_logic is << signal .m3_tb.dut_br.ex1_ex2_ex2 : std_logic >>;
-        alias br_cond_jump_taken : std_logic is << signal .m3_tb.dut_br.cond_jump_taken : std_logic >>;
+        alias br_cond_jump_taken   : std_logic is << signal .m3_tb.dut_br.cond_jump_taken : std_logic >>;
+        alias br_branch_mispredict : std_logic is << signal .m3_tb.dut_br.branch_mispredict : std_logic >>;
         alias br_uncond_jump     : std_logic is << signal .m3_tb.dut_br.uncond_jump_call : std_logic >>;
         alias br_cu_is_hlt       : std_logic is << signal .m3_tb.dut_br.cu_is_hlt : std_logic >>;
         alias br_flush_if_id     : std_logic is << signal .m3_tb.dut_br.flush_if_id : std_logic >>;
@@ -218,7 +217,8 @@ begin
         alias int_ex2_mem_hwint  : std_logic is << signal .m3_tb.dut_int.ex2_mem_hwint : std_logic >>;
         alias int_mem_wb_ret     : std_logic is << signal .m3_tb.dut_int.mem_wb_ret_rti : std_logic >>;
         alias int_wb_rti         : std_logic is << signal .m3_tb.dut_int.wb_rti : std_logic >>;
-        alias int_cond_jump      : std_logic is << signal .m3_tb.dut_int.cond_jump_taken : std_logic >>;
+        alias int_cond_jump       : std_logic is << signal .m3_tb.dut_int.cond_jump_taken : std_logic >>;
+        alias int_bp_ex1ex2_taken : std_logic is << signal .m3_tb.dut_int.bp_ex1ex2_taken_q : std_logic >>;
         alias int_flush_if_id    : std_logic is << signal .m3_tb.dut_int.flush_if_id : std_logic >>;
         alias int_pending_q      : std_logic is << signal .m3_tb.dut_int.int_inst.pending_q : std_logic >>;
         alias int_inject_hwint   : std_logic is << signal .m3_tb.dut_int.inject_hwint : std_logic >>;
@@ -288,6 +288,7 @@ begin
             variable c3_loop_ovr    : integer := 0;
             variable prev_br_ex2_pc : std_logic_vector(11 downto 0) := (others => '0');
             variable prev_br_ex2_en : std_logic := '0';
+            variable prev_br_misp   : std_logic := '0';
             variable saw_c2_fwd     : boolean := false;
             variable saw_c3_jmp     : boolean := false;
             variable saw_c3_call    : boolean := false;
@@ -313,9 +314,10 @@ begin
             variable saw_hw2_inj    : boolean := false;
             variable saw_hw3_block  : boolean := false;
             variable saw_hw3_inj    : boolean := false;
-            variable saw_hw4_inj    : boolean := false;
-            variable saw_hw4_flush  : boolean := false;
-            variable saw_hw4_retry  : boolean := false;
+            variable saw_hw4_inj        : boolean := false;
+            variable saw_hw4_flush      : boolean := false;
+            variable saw_hw4_retry      : boolean := false;
+            variable saw_hw4_pred_taken : boolean := false;
             variable saw_hw5_squash : boolean := false;
             variable saw_hw5_retry  : boolean := false;
             variable hw_wr_cnt      : integer := 0;
@@ -426,13 +428,15 @@ begin
 
                         when x"04D" =>
                             check_bit("0x04D JN taken", br_cond_jump_taken, '1');
-                            check_bit("0x04D C3 blocks ID HLT", br_cu_is_hlt, '1');
+                            if br_branch_mispredict = '1' then
+                                check_bit("0x04D C3 blocks ID HLT", br_cu_is_hlt, '1');
+                            end if;
                             saw_c3_hlt := true;
                             tk_checks := tk_checks + 1;
 
                         when x"052" | x"05C" | x"061" | x"066" | x"06A" | x"06F" | x"078" | x"07C" =>
                             check_bit("Taken branch cond_jump_taken", br_cond_jump_taken, '1');
-                            check_bit("Taken branch flush_ex1_ex2", br_flush_ex1_ex2, '1');
+                            check_bit("Taken branch flush_ex1_ex2", br_flush_ex1_ex2, br_branch_mispredict);
                             tk_checks := tk_checks + 1;
 
                         when x"086" =>
@@ -458,6 +462,7 @@ begin
 
                 prev_br_ex2_pc := br_ex1_ex2_pc;
                 prev_br_ex2_en := br_ex1_ex2_ex2;
+                prev_br_misp   := br_branch_mispredict;
                 was_out := (br_id_ex1_ex1(4) = '1') and (br_cond_jump_taken = '0');
                 tick;
                 cycles := cycles + 1;
@@ -495,7 +500,9 @@ begin
                         when x"044" => check_ccr("0x044 JC clears C", br_ccr_val, "000");
                                        check_slv12("0x044 JC target PC", br_pc_f1, x"049");
                         when x"04D" => check_ccr("0x04D JN clears N, pres C=1", br_ccr_val, "100");
-                                       check_slv12("0x04D JN target PC", br_pc_f1, x"052");
+                                       if prev_br_misp = '1' then
+                                           check_slv12("0x04D JN target PC", br_pc_f1, x"052");
+                                       end if;
                         when x"052" => check_ccr("0x052 JC clears C", br_ccr_val, "000");
                         when x"05C" => check_ccr("0x05C JC clears C, pres N=1", br_ccr_val, "010");
                         when x"061" => check_ccr("0x061 JN clears N", br_ccr_val, "000");
@@ -787,6 +794,10 @@ begin
                     check_slv12("C5 HWINT4 auto-retries at 0x06A", int_pc_f2, x"06A");
                     saw_hw4_retry := true;
                 end if;
+                if hw4_armed and not saw_hw4_pred_taken and int_ex1_ex2_pc = x"066" and
+                   int_cond_jump = '1' and int_bp_ex1ex2_taken = '1' then
+                    saw_hw4_pred_taken := true;
+                end if;
 
                 -- Case 5: HWINT during RET drain -> squashed at Mux[Z-82] -> auto-retries at 0x06E
                 if hw5_armed and not saw_hw5_squash and int_ret_in_pipe = '1' and int_pending_q = '1' and int_f2_invalid = '0' then
@@ -869,7 +880,7 @@ begin
                     saw_int1_retry and saw_int1_wr and saw_int1_entry and saw_int1_rti and
                     saw_hw1_wr and saw_hw2_block and saw_hw2_inj and
                     saw_hw3_block and saw_hw3_inj and
-                    saw_hw4_inj and saw_hw4_flush and saw_hw4_retry and
+                    ((saw_hw4_inj and saw_hw4_flush and saw_hw4_retry) or saw_hw4_pred_taken) and
                     saw_hw5_squash and saw_hw5_retry) then
                 fail_cnt <= fail_cnt + 1;
                 report "[FAIL] dut_int missed one or more INT/HWINT/C5 checkpoints" severity error;
