@@ -68,13 +68,12 @@ begin
                pc_q                       when recover_wait = '1' else
                pc_f2                      when refetch = '1' else
                bp_pred_target             when bp_enable = '1' and bp_pred_taken = '1' and
+                                              f2_invalid = '0' and f2_flush = '0' and
                                               ex2_mem_memory_op = '0' else
                std_logic_vector(unsigned(pc_q) + 1);
 
     -- PC enable
-    pc_en <= hlt_pc_en and ((not ex2_mem_memory_op) or redirect_active or refetch or
-                            (bp_enable and bp_pred_taken and (not f2_invalid) and
-                             (not ex2_mem_memory_op)) or recover_wait);
+    pc_en <= hlt_pc_en and ((not ex2_mem_memory_op) or redirect_active or refetch);
 
     -- 12-bit PC register: synchronous load only (no async clear)
     pc_proc : process(clk)

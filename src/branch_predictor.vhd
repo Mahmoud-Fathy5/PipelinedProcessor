@@ -7,7 +7,7 @@ entity branch_predictor is
     generic(
         PC_WIDTH   : positive := 12;
         INDEX_BITS : positive := 5;
-        FSM_MODE   : integer := 0;
+        FSM_MODE   : integer := 1;
         INIT_STATE : std_logic_vector(1 downto 0) := "01"
     );
     port(

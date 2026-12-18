@@ -8,7 +8,7 @@ entity processor is
     generic(
         INIT_FILE : string := "";  -- simulation .mem image path; "" = all zero
         ENABLE_DYNAMIC_BP : boolean := true;
-        FSM_MODE : integer := 0;
+        FSM_MODE : integer := 1;
         BP_INDEX_BITS : positive := 5;
         BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
     );
@@ -659,75 +659,96 @@ architecture structural of processor is
 
 begin
 
-    bp_inst : entity work.branch_predictor
-        generic map(PC_WIDTH => 12, INDEX_BITS => BP_INDEX_BITS,
-                    FSM_MODE => FSM_MODE, INIT_STATE => BP_INIT_STATE)
-        port map(clk => clk, rst_eff => rst_eff, pc_if => pc_f1,
-                 pred_taken => bp_lookup_taken, pred_target => bp_lookup_target,
-                 update_en => bp_update_en, update_pc => ex1_ex2_pc,
-                 update_taken => cond_jump_taken, update_target => cond_target);
+    dynamic_bp_gen : if ENABLE_DYNAMIC_BP generate
+        bp_inst : entity work.branch_predictor
+            generic map(PC_WIDTH => 12, INDEX_BITS => BP_INDEX_BITS,
+                        FSM_MODE => FSM_MODE, INIT_STATE => BP_INIT_STATE)
+            port map(clk => clk, rst_eff => rst_eff, pc_if => pc_f1,
+                     pred_taken => bp_lookup_taken, pred_target => bp_lookup_target,
+                     update_en => bp_update_en, update_pc => ex1_ex2_pc,
+                     update_taken => cond_jump_taken, update_target => cond_target);
 
-    bp_enable_sl <= '1' when ENABLE_DYNAMIC_BP else '0';
-    bp_update_en <= ex1_ex2_ex2 and rst_eff_n when ENABLE_DYNAMIC_BP else '0';
-    branch_mispredict <= '1' when ENABLE_DYNAMIC_BP and
-                         ((cond_jump_taken /= bp_ex1ex2_taken_q) or
-                          (cond_jump_taken = '1' and bp_ex1ex2_taken_q = '1' and
-                           cond_target /= bp_ex1ex2_target_q))
-                         else cond_jump_taken when not ENABLE_DYNAMIC_BP else '0';
-    branch_recover_pc <= std_logic_vector(unsigned(ex1_ex2_pc) + 2)
-                         when ENABLE_DYNAMIC_BP and cond_jump_taken = '0' and bp_ex1ex2_taken_q = '1'
-                         else cond_target;
-    branch_recovery_control <= branch_mispredict or branch_recovery_pending;
+        bp_enable_sl <= '1';
+        bp_update_en <= ex1_ex2_ex2 and rst_eff_n and
+                        (not ex2_mem_ret_rti) and (not mem_wb_ret_rti) and
+                        (not hlt_halted) and (not inject_hwint) and
+                        (not is_int) and (not uncond_jump_call);
 
-    recovery_pending_proc : process(clk)
-    begin
-        if rising_edge(clk) then
-            if rst_eff = '1' then
-                branch_recovery_pending <= '0';
-            elsif ENABLE_DYNAMIC_BP then
-                branch_recovery_pending <= branch_mispredict;
-            else
-                branch_recovery_pending <= '0';
-            end if;
-        end if;
-    end process recovery_pending_proc;
+        branch_mispredict <= '1' when ex1_ex2_ex2 = '1' and
+                             ((cond_jump_taken /= bp_ex1ex2_taken_q) or
+                              (cond_jump_taken = '1' and bp_ex1ex2_taken_q = '1' and
+                               cond_target /= bp_ex1ex2_target_q))
+                             else '0';
+        branch_recover_pc <= cond_target when cond_jump_taken = '1' else
+                             std_logic_vector(unsigned(ex1_ex2_pc) + 2) when ex1_ex2_ex2 = '1' else
+                             std_logic_vector(unsigned(ex1_ex2_pc) + 1);
+        branch_recovery_control <= branch_mispredict or branch_recovery_pending;
 
-    bp_meta_proc : process(clk)
-    begin
-        if rising_edge(clk) then
-            if rst_eff = '1' then
-                bp_f2_taken_q <= '0'; bp_f2_target_q <= (others => '0');
-                bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
-                bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
-                bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
-            else
-                if pc_f2_en = '1' then
-                    if ENABLE_DYNAMIC_BP then
-                        bp_f2_taken_q <= bp_lookup_taken;
-                        bp_f2_target_q <= bp_lookup_target;
-                    else
-                        bp_f2_taken_q <= '0';
-                        bp_f2_target_q <= (others => '0');
-                    end if;
-                end if;
-                if flush_if_id = '1' then
-                    bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
-                elsif if_id_en = '1' then
-                    bp_ifid_taken_q <= bp_f2_taken_q; bp_ifid_target_q <= bp_f2_target_q;
-                end if;
-                if flush_id_ex1 = '1' then
-                    bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
+        recovery_pending_proc : process(clk)
+        begin
+            if rising_edge(clk) then
+                if rst_eff = '1' then
+                    branch_recovery_pending <= '0';
                 else
-                    bp_idex_taken_q <= bp_ifid_taken_q; bp_idex_target_q <= bp_ifid_target_q;
+                    branch_recovery_pending <= branch_mispredict;
                 end if;
-                if flush_ex1_ex2 = '1' then
+            end if;
+        end process recovery_pending_proc;
+
+        bp_meta_proc : process(clk)
+        begin
+            if rising_edge(clk) then
+                if rst_eff = '1' then
+                    bp_f2_taken_q <= '0'; bp_f2_target_q <= (others => '0');
+                    bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
+                    bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
                     bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
                 else
-                    bp_ex1ex2_taken_q <= bp_idex_taken_q; bp_ex1ex2_target_q <= bp_idex_target_q;
+                    if f2_invalid = '1' or redirect_active = '1' or refetch = '1' then
+                        bp_f2_taken_q <= '0';
+                        bp_f2_target_q <= (others => '0');
+                    elsif pc_f2_en = '1' then
+                        bp_f2_taken_q <= bp_lookup_taken;
+                        bp_f2_target_q <= bp_lookup_target;
+                    end if;
+                    if flush_if_id = '1' then
+                        bp_ifid_taken_q <= '0'; bp_ifid_target_q <= (others => '0');
+                    elsif if_id_en = '1' then
+                        bp_ifid_taken_q <= bp_f2_taken_q; bp_ifid_target_q <= bp_f2_target_q;
+                    end if;
+                    if flush_id_ex1 = '1' then
+                        bp_idex_taken_q <= '0'; bp_idex_target_q <= (others => '0');
+                    else
+                        bp_idex_taken_q <= bp_ifid_taken_q; bp_idex_target_q <= bp_ifid_target_q;
+                    end if;
+                    if flush_ex1_ex2 = '1' then
+                        bp_ex1ex2_taken_q <= '0'; bp_ex1ex2_target_q <= (others => '0');
+                    else
+                        bp_ex1ex2_taken_q <= bp_idex_taken_q; bp_ex1ex2_target_q <= bp_idex_target_q;
+                    end if;
                 end if;
             end if;
-        end if;
-    end process bp_meta_proc;
+        end process bp_meta_proc;
+    end generate dynamic_bp_gen;
+
+    static_bp_gen : if not ENABLE_DYNAMIC_BP generate
+        bp_lookup_taken <= '0';
+        bp_lookup_target <= (others => '0');
+        bp_f2_taken_q <= '0';
+        bp_f2_target_q <= (others => '0');
+        bp_ifid_taken_q <= '0';
+        bp_ifid_target_q <= (others => '0');
+        bp_idex_taken_q <= '0';
+        bp_idex_target_q <= (others => '0');
+        bp_ex1ex2_taken_q <= '0';
+        bp_ex1ex2_target_q <= (others => '0');
+        bp_update_en <= '0';
+        bp_enable_sl <= '0';
+        branch_mispredict <= cond_jump_taken;
+        branch_recover_pc <= cond_target;
+        branch_recovery_pending <= '0';
+        branch_recovery_control <= cond_jump_taken;
+    end generate static_bp_gen;
 
     --------------------------------------------------------------------------
     -- Global Reset FSM & Polarity Conversion

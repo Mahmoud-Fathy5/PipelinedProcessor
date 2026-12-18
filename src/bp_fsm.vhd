@@ -4,7 +4,7 @@ use ieee.std_logic_1164.all;
 -- Combinational next-state and prediction logic for configurable BHT entries.
 entity bp_fsm is
     generic(
-        FSM_MODE  : integer := 0; -- 0=saturating, 1=hysteresis, 2=last outcome
+        FSM_MODE  : integer := 1; -- 0=saturating, 1=hysteresis, 2=last outcome
         INIT_STATE: std_logic_vector(1 downto 0) := "01"
     );
     port(
@@ -42,5 +42,5 @@ begin
         end case;
     end process next_state_proc;
 
-    predict_o <= state_i(0) when FSM_MODE = 2 else state_i(1);
+    predict_o <= state_i(1);
 end architecture rtl;

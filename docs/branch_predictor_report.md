@@ -17,8 +17,8 @@ ModelSim Intel FPGA Edition 18.1 (10.5b).
 
 - `src/bp_fsm.vhd` isolates the saturating, hysteresis, and last-outcome FSMs.
 - `src/branch_predictor.vhd` implements a local BHT and tagged direct-mapped
-  BTB. The default has 32 entries, two-bit saturating counters, and weakly
-  not-taken initialization.
+  BTB. The default has 32 entries, the lecture's two-bit hysteresis FSM, and
+  weakly not-taken initialization.
 - `src/processor.vhd` exposes `ENABLE_DYNAMIC_BP`, `FSM_MODE`,
   `BP_INDEX_BITS`, and `BP_INIT_STATE`. Branch prediction metadata is tracked
   through fetch, IF/ID, ID/EX1, and EX1/EX2. Resolution redirects and flushes
@@ -66,7 +66,8 @@ in flight after its final not-taken outcome.
 | Dynamic | 64 | 25 fewer (28.1%) |
 
 `testbench/tb_branch_predictor.vhd` checks reset, BTB miss/hit, tag mismatch,
-same-index read/write, and all next-state transitions for each FSM mode.
+same-index read/write, all next-state transitions, the FSM2 `01` cold-start
+prediction, and independently indexed branches with alternating outcomes.
 
 ## Tooling Limits
 

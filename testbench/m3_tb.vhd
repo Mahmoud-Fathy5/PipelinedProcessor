@@ -30,7 +30,7 @@ architecture tb of m3_tb is
         generic(
             INIT_FILE : string := "";
             ENABLE_DYNAMIC_BP : boolean := true;
-            FSM_MODE : integer := 0;
+            FSM_MODE : integer := 1;
             BP_INDEX_BITS : positive := 5;
             BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
