@@ -18,12 +18,17 @@ use ieee.numeric_std.all;
 --      - IN -> dependent ALU (0 stalls) & ALU -> OUT (0 stalls, FwdB -> OUT.PORT)
 --      - R0 as normal GPR (forwarding, writeback, CMP RegWrite=0 non-forwarding)
 entity m1_tb is
+    generic(ENABLE_DYNAMIC_BP : boolean := true);
 end entity m1_tb;
 
 architecture tb of m1_tb is
     component processor is
         generic(
-            INIT_FILE : string := ""
+            INIT_FILE : string := "";
+            ENABLE_DYNAMIC_BP : boolean := true;
+            FSM_MODE : integer := 0;
+            BP_INDEX_BITS : positive := 5;
+            BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
         port(
             clk      : in  std_logic;
@@ -115,7 +120,7 @@ begin
 
     dut_boot : processor
         generic map(
-            INIT_FILE => "mem/m1_boot_alu.mem"
+            INIT_FILE => "mem/m1_boot_alu.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,
@@ -127,7 +132,7 @@ begin
 
     dut_haz : processor
         generic map(
-            INIT_FILE => "mem/m1_hazards_s2_d1.mem"
+            INIT_FILE => "mem/m1_hazards_s2_d1.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,

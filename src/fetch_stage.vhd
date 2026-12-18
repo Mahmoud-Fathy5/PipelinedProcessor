@@ -22,6 +22,10 @@ entity fetch_stage is
         mem_wb_ret        : in  std_logic;                      -- MEM/WB.RET_RTI
         ret_target        : in  std_logic_vector(11 downto 0);  -- Mem.ReadData[11:0]
         uncond_jump_call  : in  std_logic;                      -- Decode valid JMP/CALL/INT/HWINT
+        bp_enable         : in  std_logic;
+        bp_pred_taken     : in  std_logic;
+        bp_pred_target    : in  std_logic_vector(11 downto 0);
+        recover_wait      : in  std_logic;
         pc_f2             : in  std_logic_vector(11 downto 0);  -- latched PC for F2
         f2_flush          : in  std_logic;                      -- f2 Flush FF output
         mem_wb_mem_op     : in  std_logic;                      -- MEM/WB.MemOP
@@ -61,11 +65,16 @@ begin
                cond_target                when cond_jump = '1' else
                ret_target                 when mem_wb_ret = '1' else
                mem_read_data(11 downto 0) when uncond_jump_call = '1' else
+               pc_q                       when recover_wait = '1' else
                pc_f2                      when refetch = '1' else
+               bp_pred_target             when bp_enable = '1' and bp_pred_taken = '1' and
+                                              ex2_mem_memory_op = '0' else
                std_logic_vector(unsigned(pc_q) + 1);
 
     -- PC enable
-    pc_en <= hlt_pc_en and ((not ex2_mem_memory_op) or redirect_active or refetch);
+    pc_en <= hlt_pc_en and ((not ex2_mem_memory_op) or redirect_active or refetch or
+                            (bp_enable and bp_pred_taken and (not f2_invalid) and
+                             (not ex2_mem_memory_op)) or recover_wait);
 
     -- 12-bit PC register: synchronous load only (no async clear)
     pc_proc : process(clk)

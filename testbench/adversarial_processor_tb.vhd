@@ -23,12 +23,17 @@ use ieee.numeric_std.all;
 --     - 1-cycle & 4ns sub-cycle async rst='0' while STD targeting M[0] is in EX2/MEM (mem_write_en='1')
 --     - 4ns sub-cycle async rst='0' waking CPU from HLT
 entity adversarial_processor_tb is
+    generic(ENABLE_DYNAMIC_BP : boolean := true);
 end entity adversarial_processor_tb;
 
 architecture tb of adversarial_processor_tb is
     component processor is
         generic(
-            INIT_FILE : string := ""
+            INIT_FILE : string := "";
+            ENABLE_DYNAMIC_BP : boolean := true;
+            FSM_MODE : integer := 0;
+            BP_INDEX_BITS : positive := 5;
+            BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
         port(
             clk      : in  std_logic;
@@ -99,19 +104,19 @@ architecture tb of adversarial_processor_tb is
 begin
 
     dut_swp : processor
-        generic map(INIT_FILE => "mem/adv_swap_torture.mem")
+        generic map(INIT_FILE => "mem/adv_swap_torture.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP)
         port map(clk => clk, rst => rst_swp, intr => '0', in_port => (others => '0'), out_port => out_port_swp);
 
     dut_vn : processor
-        generic map(INIT_FILE => "mem/adv_von_neumann_speculative.mem")
+        generic map(INIT_FILE => "mem/adv_von_neumann_speculative.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP)
         port map(clk => clk, rst => rst_vn, intr => '0', in_port => (others => '0'), out_port => out_port_vn);
 
     dut_int : processor
-        generic map(INIT_FILE => "mem/adv_interrupt_havoc.mem")
+        generic map(INIT_FILE => "mem/adv_interrupt_havoc.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP)
         port map(clk => clk, rst => rst_int, intr => intr_int, in_port => (others => '0'), out_port => out_port_int);
 
     dut_str : processor
-        generic map(INIT_FILE => "mem/adv_stress_boundary.mem")
+        generic map(INIT_FILE => "mem/adv_stress_boundary.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP)
         port map(clk => clk, rst => rst_str, intr => '0', in_port => in_port_str, out_port => out_port_str);
 
     clk_gen : process

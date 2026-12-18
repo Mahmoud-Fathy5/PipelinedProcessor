@@ -22,12 +22,17 @@ use ieee.numeric_std.all;
 --        C5 behind taken EX2 JC (flushed & auto-retried), C5 during RET drain (squashed & auto-retried),
 --        and C5 while HLT is halted (stays frozen until reset)
 entity m3_tb is
+    generic(ENABLE_DYNAMIC_BP : boolean := true);
 end entity m3_tb;
 
 architecture tb of m3_tb is
     component processor is
         generic(
-            INIT_FILE : string := ""
+            INIT_FILE : string := "";
+            ENABLE_DYNAMIC_BP : boolean := true;
+            FSM_MODE : integer := 0;
+            BP_INDEX_BITS : positive := 5;
+            BP_INIT_STATE : std_logic_vector(1 downto 0) := "01"
         );
         port(
             clk      : in  std_logic;
@@ -111,7 +116,7 @@ begin
 
     dut_br : processor
         generic map(
-            INIT_FILE => "mem/m3_branches.mem"
+            INIT_FILE => "mem/m3_branches.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,
@@ -123,7 +128,7 @@ begin
 
     dut_cr : processor
         generic map(
-            INIT_FILE => "mem/m3_call_ret.mem"
+            INIT_FILE => "mem/m3_call_ret.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,
@@ -135,7 +140,7 @@ begin
 
     dut_int : processor
         generic map(
-            INIT_FILE => "mem/m3_int_hwint_rti.mem"
+            INIT_FILE => "mem/m3_int_hwint_rti.mem", ENABLE_DYNAMIC_BP => ENABLE_DYNAMIC_BP
         )
         port map(
             clk      => clk,
