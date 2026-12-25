@@ -1,7 +1,7 @@
 # `HLT FSM` Documentation
 
-> **Diagram Block:** `HLT FSM` (`pxEL5e6bgHbEdCMaS-wZ-290`) in Decode Stage  
-> **Source of truth:** [Diagram.drawio.xml](design/Diagram.drawio.xml) · [Architecture_Project_F26.md](Architecture_Project_F26.md#L61) · [instructions.md](instructions.md#L37)
+> **Unit:** `HLT FSM` (Decode Stage)  
+> **Source of truth:** [Diagram.drawio.xml](../master/design/Diagram.drawio.xml) · [Architecture_Project_F26.md](../master/Architecture_Project_F26.md#L61) · [instructions.md](../instructions/instructions.md#L37)
 
 ---
 
@@ -11,24 +11,24 @@ The `HLT` instruction (`opcode = 00000`, `FUNC = 001`) freezes the processor fro
 
 ---
 
-## 2. Interfaces (`Diagram.drawio.xml`)
+## 2. Interfaces
 
 ### Inputs
 
-| Port / Signal | Source | Edge / Cell ID | Meaning |
-|---|---|---|---|
-| `IS_HLT?` | `CU` (`LMWrpkwF24qis-vl7IBs-1`) | `pxEL5e6bgHbEdCMaS-wZ-293` | `IsSYS AND F0` (`IF/ID` currently holds `HLT`) |
-| `ConditionalJump` | EX2 Branch Resolution (`JUNC(v-43)`) | `AJkUFUV-pGmjdCgnBkmP-33` → `-35` → `-36` | Taken `JZ` / `JN` / `JC` in EX2 (flushes `IF/ID` and `ID/EX1`) |
-| `RET/RTI` | `MEM/WB.RET` (`pxEL5e6bgHbEdCMaS-wZ-151`) | `AJkUFUV-pGmjdCgnBkmP-37` → `-39` → `-40` | `RET` / `RTI` restoring `PC` in WB (flushes younger pipeline stages) |
-| `RST` (`RST_eff`) | `RST_FSM` via `JUNC(-121)` | `pxEL5e6bgHbEdCMaS-wZ-310` | Clears halt state on `RST_eff` (from external `reset`, active-low `rst = '0'` in VHDL) and resumes execution from `M[0]` |
+| Port / Signal | Source | Meaning |
+|---|---|---|
+| `IS_HLT?` | Control Unit (`CU`) | `IsSYS AND F0` (`IF/ID` currently holds `HLT`) |
+| `ConditionalJump` | EX2 Branch Resolution | Taken `JZ` / `JN` / `JC` in EX2 (flushes `IF/ID` and `ID/EX1`) |
+| `RET/RTI` | `MEM/WB.RET` | `RET` / `RTI` restoring `PC` in WB (flushes younger pipeline stages) |
+| `RST` (`RST_eff`) | `RST_FSM` | Clears halt state on `RST_eff` (from external `reset`, active-low `rst = '0'` in VHDL) and resumes execution from `M[0]` |
 
 ### Outputs
 
-| Port / Signal | Target | Edge / Cell ID | Effect |
-|---|---|---|---|
-| `EN` (`HLT_EN`) | `AND[-143]` → `IF/ID.EN` | `pxEL5e6bgHbEdCMaS-wZ-295` | `IF/ID_EN = HLT_EN AND NOT Stall_ID`; `0` freezes `IF/ID` |
-| `HLT PC EN` (`HLT_PC_EN`) | `AND[w-91]` → `PC EN` | `pxEL5e6bgHbEdCMaS-wZ-297` | `PC_EN = HLT_PC_EN AND (NOT MemoryOP OR Redirect_Active OR Refetch)`; `0` freezes `PC` |
-| `HALTED` | `INT UNIT` & `HAZERD DETECTION UNIT` | `AJkUFUV-pGmjdCgnBkmP-44` → `-46` → `-42`, `-47` | Blocks `Inject HWINT` in `INT UNIT` and drives `Flush_ID_EX1` (`MUX[mi-3]`) so `ID/EX1` receives `NOP` while older stages drain |
+| Port / Signal | Target | Effect |
+|---|---|---|
+| `EN` (`HLT_EN`) | IF/ID Enable Gate → `IF/ID.EN` | `IF/ID_EN = HLT_EN AND NOT Stall_ID`; `0` freezes `IF/ID` |
+| `HLT PC EN` (`HLT_PC_EN`) | PC Enable Gate → `PC EN` | `PC_EN = HLT_PC_EN AND (NOT MemoryOP OR Redirect_Active OR Refetch)`; `0` freezes `PC` |
+| `HALTED` | `INT UNIT` & Hazard Detection Unit | Blocks `Inject HWINT` in `INT UNIT` and drives `Flush_ID_EX1` (ID/EX1 Flush MUX) so `ID/EX1` receives `NOP` while older stages drain |
 
 ---
 
@@ -49,15 +49,15 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    CU["CU (IS_HLT)"] --> HLT["HLT FSM (pxEL5e6bgHbEdCMaS-wZ-290)"]
+    CU["CU (IS_HLT)"] --> HLT["HLT FSM"]
     CJ["EX2 ConditionalJump"] --> HLT
     RET["MEM/WB RET/RTI"] --> HLT
     RST["RST_eff"] --> HLT
 
-    HLT -->|EN HLT_EN| AND_IFID["AND -143 to IF/ID.EN"]
-    HLT -->|HLT PC EN| AND_PC["AND w-91 to PC EN"]
+    HLT -->|EN HLT_EN| AND_IFID["IF/ID Enable Gate"]
+    HLT -->|HLT PC EN| AND_PC["PC Enable Gate"]
     HLT -->|HALTED| INTU["INT UNIT (blocks Inject HWINT)"]
-    HLT -->|HALTED| HDU["HAZERD DETECTION UNIT (Flush_ID_EX1 to NOP)"]
+    HLT -->|HALTED| HDU["Hazard Detection Unit (Flush_ID_EX1 to NOP)"]
 ```
 
 ---
@@ -77,10 +77,10 @@ halt_active  = (state = HALTED) OR halt_trigger
 | `HALTED` | `0` | `1` |
 
 ### Why Each Guard Exists
-1. **Speculative flush protection (`NOT ConditionalJump AND NOT MEM/WB.RET`):** If `HLT` was speculatively fetched after an unresolved branch/return that redirects on the same cycle `HLT` reaches `IF/ID`, `halt_trigger` stays `0`, so the wrong-path `HLT` is flushed and cannot lock the CPU. In addition, HDU-only `RET/RTI_in_pipe` (`Flush_IF_ID` → `Mux[Z-82]`) blocks any post-`RET` `HLT` before it can even enter `IF/ID`.
+1. **Speculative flush protection (`NOT ConditionalJump AND NOT MEM/WB.RET`):** If `HLT` was speculatively fetched after an unresolved branch/return that redirects on the same cycle `HLT` reaches `IF/ID`, `halt_trigger` stays `0`, so the wrong-path `HLT` is flushed and cannot lock the CPU. In addition, HDU-only `RET/RTI_in_pipe` (`Flush_IF_ID` → IF/ID Flush MUX) blocks any post-`RET` `HLT` before it can even enter `IF/ID`.
 2. **Immediate (Mealy) freeze on `halt_trigger`:** Dropping `HLT_EN = 0`, `HLT_PC_EN = 0`, and asserting `HALTED = 1` in the same cycle `HLT` is decoded keeps `HLT` in `IF/ID`, freezes `PC` immediately, injects `NOP` into `ID/EX1` (`Flush_ID_EX1`), and blocks `Inject HWINT` in `INT UNIT` without letting an extra instruction slip into Decode.
 3. **Clean pipeline drain:** `ID/EX1`, `EX1/EX2`, `EX2/MEM`, and `MEM/WB` remain enabled (`EN = 1`), so any older instruction already in EX1, EX2, or MEM completes normally through WB while `NOP`s follow behind.
-4. **Reset-only exit:** Per [Architecture_Project_F26.md](Architecture_Project_F26.md#L61), `HLT` ignores hardware interrupts (`HALTED` blocks `Inject HWINT`, and `IF/ID`/`PC` stay frozen) and only returns to `RUNNING` on **`RST_eff`** (generated by `RST_FSM` `AJkUFUV-pGmjdCgnBkmP-222` from external `reset`, active-low `rst = '0'` in VHDL).
+4. **Reset-only exit:** Per [Architecture_Project_F26.md](../master/Architecture_Project_F26.md#L61), `HLT` ignores hardware interrupts (`HALTED` blocks `Inject HWINT`, and `IF/ID`/`PC` stay frozen) and only returns to `RUNNING` on **`RST_eff`** (generated by `RST_FSM` from external `reset`, active-low `rst = '0'` in VHDL).
 
 ---
 

@@ -6,7 +6,7 @@ The processor has **29 programmer-visible instructions**, plus two internal ones
 
 | # | Principle | Benefit |
 | --- | --- | --- |
-| 1 | `opcode[4]` = **immediate / target word consumed from F2 (`Imm32 = op4`)**. For two-word instructions, Word 2 follows at `M[PC+1]`; for 1-word `INT`/`HWINT`, `INT UNIT` redirects `F1` to `M[vector]` so it arrives in `F2` like Word 2 | `Imm32` and `W8_IMM32` require zero extra gating (`op4` directly), and interrupts reuse the `CALL` `DEMUX` + ID redirect path |
+| 1 | `opcode[4]` = **immediate / target word consumed from F2 (`Imm32 = op4`)**. For two-word instructions, Word 2 follows at `M[PC+1]`; for 1-word `INT`/`HWINT`, `INT UNIT` redirects `F1` to `M[vector]` so it arrives in `F2` like Word 2 | `Imm32` and `W8_IMM32` require zero extra gating (`op4` directly), and interrupts reuse the `CALL` F2 Immediate DEMUX + ID redirect path |
 | 2 | `opcode[3:2]` = **class**: `00` System/IO, `01` ALU, `10` Memory, `11` Control-flow | The class selects the pipeline path an instruction uses (EX1 ALU, EX2 address/branch, MEM, WB) |
 | 3 | `opcode[1:0]` = variant inside a class (e.g. normal / CMP / SWAP / MOVS) | Variants differ by one bit (`CMP` = no write, `SWAP` = swap flag) |
 | 4 | **FUNC is the ALU operation itself** | No ALU-control decoder and no `ALUOp[1:0]` signal |
@@ -14,7 +14,7 @@ The processor has **29 programmer-visible instructions**, plus two internal ones
 | 6 | Branch condition select = `FUNC[2:1]` | The EX2 flag mux (`JZ`, `JN`, `JC`) is driven directly by `FUNC[2:1]`, so no `JMPType` decode |
 | 7 | **Register fields are at the same bit positions in every instruction** (A `[26:24]`, B `[23:21]`, D `[20:18]`) | No `RegDst` mux, so forwarding and hazard comparators always look at the same bits |
 | 8 | **Every instruction word has an `INT` bit (bit 3)**; it is 1 only for software INT and the hardware interrupt | `INT` triggers `INT UNIT` vector lookup in F2 and selects flag-push + `PC`/`PC+1` in MEM |
-| 9 | **An interrupt is a CALL**: same opcode (`11100`) and same FUNC (`111`), with `INT = 1`; `HW` says hardware/software and `IDX` is the vector index | Interrupts reuse the `CALL` `DEMUX` immediate target, ID `Jump or Call` redirect, and MEM stack-push path |
+| 9 | **An interrupt is a CALL**: same opcode (`11100`) and same FUNC (`111`), with `INT = 1`; `HW` says hardware/software and `IDX` is the vector index | Interrupts reuse the `CALL` F2 Immediate DEMUX immediate target, ID `Jump or Call` redirect, and MEM stack-push path |
 | 10 | `NOP` = all-zero word | Uninitialized memory and pipeline bubbles are NOPs |
 
 ## 1. Instruction Set
@@ -96,9 +96,9 @@ Every instruction uses the same first-word layout (see section 2.1):
 
 ### 1.3 CALL / Interrupt Group (opcode `11100`, FUNC `111`)
 
-CALL, software INT and the hardware interrupt are the same instruction with different control bits. All of them take their jump target through the ID `DEMUX` → `Jump or Call` path and push a return address on the stack in MEM. For 1-word `INT`/`HWINT`, `INT UNIT` redirects `F1` to `M[vector]` so the vector target arrives in `F2` (`Mem.ReadData`) on the exact cycle `INT`/`HWINT` is in `IF/ID` (replacing Word 2).
+CALL, software INT and the hardware interrupt are the same instruction with different control bits. All of them take their jump target through the ID F2 Immediate DEMUX → `Jump or Call` path and push a return address on the stack in MEM. For 1-word `INT`/`HWINT`, `INT UNIT` redirects `F1` to `M[vector]` so the vector target arrives in `F2` (`Mem.ReadData`) on the exact cycle `INT`/`HWINT` is in `IF/ID` (replacing Word 2).
 
-| Instruction | `IDX` `[5]` | `HW` `[4]` | `INT` `[3]` | FUNC | Words in Mem | Target of PC (via F2 `DEMUX`) | What is pushed | Word 1 |
+| Instruction | `IDX` `[5]` | `HW` `[4]` | `INT` `[3]` | FUNC | Words in Mem | Target of PC (via F2 Immediate DEMUX) | What is pushed | Word 1 |
 | --- | :---: | :---: | :---: | :---: | :---: | --- | --- | --- |
 | CALL Imm | 0 | 0 | 0 | `111` | 2 | Imm (word 2 at `PC+1`) | `PC + 2` | `0xE0000007` |
 | INT 0 | 0 | 0 | 1 | `111` | 1 | `M[2]` (via `INT UNIT`) | `PC + 1` + flags | `0xE000000F` |
@@ -130,7 +130,7 @@ All instructions share one layout, and each instruction simply leaves some field
 | --- | :---: |
 | Field | IMM32 / OFFSET / TARGET |
 
-Word 2 is carried directly from `Mem.ReadData[31:0]` through `DEMUX` as a full 32-bit `imm32` (no hardware `SignExtend` block; branch/CALL targets and `LDD`/`STD` addresses use the low 12 bits for 4K-word memory).
+Word 2 is carried directly from `Mem.ReadData[31:0]` through the F2 Immediate DEMUX as a full 32-bit `imm32` (no hardware `SignExtend` block; branch/CALL targets and `LDD`/`STD` addresses use the low 12 bits for 4K-word memory).
 
 ### 2.2 Register-Field Roles
 
@@ -256,7 +256,7 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 
 | Signal | Equation | Note |
 | --- | --- | --- |
-| `Imm32` (consume F2 word as immediate/target) | `op4` | True for all 2-word instructions AND `INT`/`HWINT` (which read `M[vector]` into F2); gated by `NOT F2_invalid` for `DEMUX`, and `AND F2_invalid` drives `W8_IMM32` |
+| `Imm32` (consume F2 word as immediate/target) | `op4` | True for all 2-word instructions AND `INT`/`HWINT` (which read `M[vector]` into F2); gated by `NOT F2_invalid` for the F2 Immediate DEMUX, and `AND F2_invalid` drives `W8_IMM32` |
 | `ALUSrc` | `op4` | Direct bit |
 | ALU operation | `FUNC` | Direct bits |
 | `HLT` | `IsSYS & F0` | |
@@ -280,25 +280,25 @@ Notation: `op4..op0` = `Inst[31:27]`, `F2..F0` = `Inst[2:0]`, `INT/HW/IDX` = `In
 | `Interrupt` | `INT` | Direct bit, no decode (`PushFlags` and vector lookup) |
 | `HWINT` / `SWINT` | `INT & HW` / `INT & ~HW` | `HWINT` pushes `PC`; `SWINT` pushes `PC+1` |
 | `PushFlags` | `INT` | Flags are saved on interrupts only |
-| `TargetFromVector` | `INT` | `INT UNIT` fetches `M[vector]` into `F2` (`Mem.ReadData`) for `DEMUX` |
+| `TargetFromVector` | `INT` | `INT UNIT` fetches `M[vector]` into `F2` (`Mem.ReadData`) for the F2 Immediate DEMUX |
 | `VectorAddr[1:0]` | `{~HW, HW OR IDX}` | 1 = hardware, 2/3 = INT 0/1 |
 | `RET/RTI` (load PC from stack) | `IsCTL & ~op4 & ~F0` | Derived in EX2: `RTI = EX1/EX2.RET/RTI & F1` (restores CCR in `MEM/WB`) |
-| `ReadA` / `ReadB` | `CU` → `HAZERD DETECTION UNIT` | `ReadA = (IsALU & ~(F2 & F1 & F0)) OR (IsMEM & op4)`; `ReadB = (IsALU & ~op4 & ((~F1 & ~(F2 & F0)) OR (F1 & F0))) OR (IsMEM & F0) OR OutOp` | Qualifies 3-stage Load-Use hazard (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) so unused `000` fields never false-stall on `R0` loads |
+| `ReadA` / `ReadB` | `CU` → Hazard Detection Unit | `ReadA = (IsALU & ~(F2 & F1 & F0)) OR (IsMEM & op4)`; `ReadB = (IsALU & ~op4 & ((~F1 & ~(F2 & F0)) OR (F1 & F0))) OR (IsMEM & F0) OR OutOp` | Qualifies 3-stage Load-Use hazard (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) so unused `000` fields never false-stall on `R0` loads |
 
 ## 5. Why This Makes the Pipeline Easier
 
-- **Fetch / IF-ID (2-stage F1/F2):** `op4` tells the front end (`Imm32 And not F2invalid`) to route Word 2 (or `M[vector]` for `INT`/`HWINT`) from `F2` via `DEMUX`, and `W8_IMM32 = op4 AND F2_invalid` stalls `IF/ID` for 1 cycle if `EX2/MEM.MemoryOP` delayed the fetch.
+- **Fetch / IF-ID (2-stage F1/F2):** `op4` tells the front end (`Imm32 And not F2invalid`) to route Word 2 (or `M[vector]` for `INT`/`HWINT`) from `F2` via the F2 Immediate DEMUX, and `W8_IMM32 = op4 AND F2_invalid` stalls `IF/ID` for 1 cycle if `EX2/MEM.MemoryOP` delayed the fetch.
 - **Forwarding unit:** it always compares `ID/EX.A`, `ID/EX.B` against `EX/MEM.D`, `MEM/WB.D` (with priority `EX1/EX2 > EX2/MEM > MEM/WB`, and `EX1/EX2` / `EX2/MEM` suppressed when `MemToReg = 1`). There are no per-instruction field muxes, and the write address is just three bits carried down the pipe. `MOVS` masks only `EX1/EX2` forwarding from its MOV partner (preserving `EX2/MEM` and `MEM/WB` forwarding). `IN` runs in EX1 via `PASS B` (`FUNC = 111`), so `IN` forwards from `EX1/EX2` with 0 stalls.
-- **ALU / EX1:** `FUNC` goes into the ALU as-is, and flag enables come from `FUNC[2]` and `FUNC == 111` (`FlagWrite = IsALU & ~(F2 & F1 & F0)`, `CarryWrite = (IsALU & ~F2) OR SETC`, `SETC = IsSYS & F1`), gated by `NOT ConditionalJump` when EX2 clears a branch flag. `CCR REG` feeds EX2 (`MUX[v-40]`) and `EX2/MEM.CCR` directly (not latched inside `EX1/EX2`), and `MEM/WB.RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`. *(In VHDL `src/`, EX1 shares one 33-bit adder/subtractor + one barrel shifter and collapses `ALUSrc`/`InOp` into one 3-way Port B priority MUX `IN.PORT > imm32 > FwdB`.)*
-- **Decode & EX2 (12-bit address & shared MEM arithmetic):** Unconditional `JMP`, `CALL`, `INT`, and `HWINT` resolve early in **Decode (ID)** using `Jump or Call` and the `DEMUX` immediate/vector output (`F2[11:0]` → `PC[11:0]`), while conditional `JZ`, `JN`, `JC` resolve in **EX2** using `FUNC[2:1]` directly into `mux4(Z, N, C, 0)` (higher priority than ID jumps) and clear the tested `Z`/`N`/`C` bit in `CCR REG` when taken. `ID/EX1.imm32` stays 32-bit for EX1 ALU ops, then `[11:0]` of `ReadData1(Forwarded)` & `imm32` are sliced into `EX1/EX2` for the 12-bit EX2 `ADDER` (`LDD`/`STD` base + offset, store data always on port B) and branch target; `SP` add/sub and `StoreData` (`PC+{2|1|0}` before 2:1 `MUX[wZ-61]` driven by `CALL OR INT`, zero-extending `(31 downto 12 => '0') & PC`, never sign-extending) use shared 12-bit adders (`-200` FFs total; diagram XML unchanged as logical schematic).
-- **Interrupts & `INT UNIT`:** `INT UNIT` inspects `F2_Inst[5:3]` (plus `IF/ID.Inst[5:3]` when `F2_invalid = 1` for `MemoryOP` retry) and redirects `F1` to `M[1/2/3]` so `M[vector]` arrives in `F2` right as `INT`/`HWINT` enters Decode, reusing `DEMUX` + `Jump or Call`. `Inject HWINT` fires only on clean F2 cycles (`Pending Flag & ~HWINT EXIST & ~F2_invalid & ~Imm32`), and `HWINT PENDING FF` is cleared (`REST`) only when `EX2/MEM.HWINT` commits in MEM so flushed interrupts auto-re-inject.
+- **ALU / EX1:** `FUNC` goes into the ALU as-is, and flag enables come from `FUNC[2]` and `FUNC == 111` (`FlagWrite = IsALU & ~(F2 & F1 & F0)`, `CarryWrite = (IsALU & ~F2) OR SETC`, `SETC = IsSYS & F1`), gated by `NOT ConditionalJump` when EX2 clears a branch flag. `CCR REG` feeds the EX2 Branch Condition MUX and `EX2/MEM.CCR` directly (not latched inside `EX1/EX2`), and `MEM/WB.RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`. *(In VHDL `src/`, EX1 shares one 33-bit adder/subtractor + one barrel shifter and collapses `ALUSrc`/`InOp` into one 3-way Port B priority MUX `IN.PORT > imm32 > FwdB`.)*
+- **Decode & EX2 (12-bit address & shared MEM arithmetic):** Unconditional `JMP`, `CALL`, `INT`, and `HWINT` resolve early in **Decode (ID)** using `Jump or Call` and the F2 Immediate DEMUX immediate/vector output (`F2[11:0]` → `PC[11:0]`), while conditional `JZ`, `JN`, `JC` resolve in **EX2** using `FUNC[2:1]` directly into `mux4(Z, N, C, 0)` (higher priority than ID jumps) and clear the tested `Z`/`N`/`C` bit in `CCR REG` when taken. `ID/EX1.imm32` stays 32-bit for EX1 ALU ops, then `[11:0]` of `ReadData1(Forwarded)` & `imm32` are sliced into `EX1/EX2` for the 12-bit EX2 `ADDER` (`LDD`/`STD` base + offset, store data always on port B) and branch target; `SP` add/sub and `StoreData` (`PC+{2|1|0}` before 2:1 StoreData MUX driven by `CALL OR INT`, zero-extending `(31 downto 12 => '0') & PC`, never sign-extending) use shared 12-bit adders (`-200` FFs total; schematic unchanged as logical view).
+- **Interrupts & `INT UNIT`:** `INT UNIT` inspects `F2_Inst[5:3]` (plus `IF/ID.Inst[5:3]` when `F2_invalid = 1` for `MemoryOP` retry) and redirects `F1` to `M[1/2/3]` so `M[vector]` arrives in `F2` right as `INT`/`HWINT` enters Decode, reusing the F2 Immediate DEMUX + `Jump or Call`. `Inject HWINT` fires only on clean F2 cycles (`Pending Flag & ~HWINT EXIST & ~F2_invalid & ~Imm32`), and `HWINT PENDING FF` is cleared (`REST`) only when `EX2/MEM.HWINT` commits in MEM so flushed interrupts auto-re-inject.
 - **Structural hazard:** `MemOp` covers every instruction that uses the memory (PUSH, POP, LDD, STD, CALL, INT, HWINT, RET, RTI), so fetch yields to memory with one signal.
 - **Load-use hazard:** `MemToReg` (= `LDD`/`POP`) across all three pre-WB stages (`ID/EX1`, `EX1/EX2`, `EX2/MEM`) stalls `IF/ID` (`Stall_ID`) when matched against `IF/ID.A`/`IF/ID.B` qualified by `ReadA`/`ReadB`, because `LDD`/`POP` calculates its address in EX2 and reads synchronous M10K `Mem` in MEM (data is available for forwarding only at `MEM/WB`).
-- **RET / RTI drain:** while `RET` or `RTI` travels `IF/ID → ID/EX1 → EX1/EX2 → EX2/MEM`, HDU-only `RET/RTI_in_pipe` (`CU | ID/EX1 | EX1/EX2 | EX2/MEM` `RET/RTI`) flushes `Mux[Z-82]` to `NOP` (clearing `IF/ID.Instruction[4:3]` so any pending `HWINT` waits safely until after return without needing an extra `INT UNIT` gate) until `MEM/WB.RET` loads `M[SP+1]` into `PC` and sets `F2_flush`.
+- **RET / RTI drain:** while `RET` or `RTI` travels `IF/ID → ID/EX1 → EX1/EX2 → EX2/MEM`, HDU-only `RET/RTI_in_pipe` (`CU | ID/EX1 | EX1/EX2 | EX2/MEM` `RET/RTI`) flushes the IF/ID Flush MUX to `NOP` (clearing `IF/ID.Instruction[4:3]` so any pending `HWINT` waits safely until after return without needing an extra `INT UNIT` gate) until `MEM/WB.RET` loads `M[SP+1]` into `PC` and sets `F2_flush`.
 - **Flush / bubble:** a bubble is all-zero control, the same as NOP, so flush = clearing the control bits of the pipeline register (`EX2/MEM` and `MEM/WB` only flush on `RST`, and `MEM/WB.Enable = '1'` permanently so synchronous M10K `Mem.ReadData` stays in lockstep without a redundant 32-bit `MEM/WB` data register — intentionally asymmetric with 2-stage Fetch `F1+F2→IF/ID`, where `IF/ID` must freeze/isolate `EX2/MEM.MemoryOP`).
 - **WB / RegFile half-cycle timing & RTI PC slice:** `RegFile` writes on `falling_edge(clk)` and reads combinationally into `ID/EX1` ("write in 1st half, read in 2nd half"), resolving the 4-instruction WB-to-ID read-after-write hazard without bypass MUXes; on `RTI`/`RET`/Reset, 12-bit `PC[11:0]` loads `Mem.ReadData[11:0]` directly (automatically ignoring `CCR` in `[31:29]` while `MEM/WB.RTI` restores `CCR[2:0]` from `Mem.ReadData[31:29]`; zero-extend only if widening to 32 bits).
-- **Global Reset (`RST_FSM` `Wait_M0 → Load_PC → RUN`):** Because synchronous M10K `Mem` takes 1 clock edge from `Mem.Address = 0` to `Mem.ReadData = M[0]`, `RST_FSM` extends any external `reset` pulse (`rst = '0'` in VHDL) across 2 clock edges (`Wait_M0` holds `Mem.Address = 0` so `Mem` reads `M[0]`, then `Load_PC` keeps `RST_eff = 1` so synchronous-load `PC` latches `M[0]` via `MUX[wZ-274]` while `F2_Flush = 1` discards `M[0]` before execution starts at `M[M[0]]`).
-- **SWAP:** `SWAP Rsrc, Rdst` executes as `MOV Rdst, Rsrc` on cycle 1 while `MUX[-103]` injects `MOVS Rsrc, Rdst` (opcode `00111`, B and D fields exchanged from `IF/ID`) into `IF/ID` for cycle 2. MOVS reads the old value of Rdst without ALU-to-ALU forwarding from the MOV, and the front end re-fetches `PC_F2` unless `F2_invalid = 1` (where `Flush_IF_ID` is gated with `NOT IS_SWP?` so `MOVS` enters `IF/ID` seamlessly).
+- **Global Reset (`RST_FSM` `Wait_M0 → Load_PC → RUN`):** Because synchronous M10K `Mem` takes 1 clock edge from `Mem.Address = 0` to `Mem.ReadData = M[0]`, `RST_FSM` extends any external `reset` pulse (`rst = '0'` in VHDL) across 2 clock edges (`Wait_M0` holds `Mem.Address = 0` so `Mem` reads `M[0]`, then `Load_PC` keeps `RST_eff = 1` so synchronous-load `PC` latches `M[0]` via the Reset PC Load MUX while `F2_Flush = 1` discards `M[0]` before execution starts at `M[M[0]]`).
+- **SWAP:** `SWAP Rsrc, Rdst` executes as `MOV Rdst, Rsrc` on cycle 1 while the SWAP/MOVS Injection MUX injects `MOVS Rsrc, Rdst` (opcode `00111`, B and D fields exchanged from `IF/ID`) into `IF/ID` for cycle 2. MOVS reads the old value of Rdst without ALU-to-ALU forwarding from the MOV, and the front end re-fetches `PC_F2` unless `F2_invalid = 1` (where `Flush_IF_ID` is gated with `NOT IS_SWP?` so `MOVS` enters `IF/ID` seamlessly).
 
 ## 6. Encoding Examples
 
@@ -321,8 +321,8 @@ All opcodes not listed in section 1.1 are **reserved** and must not be emitted b
 
 ## 8. Notes and Points to Confirm
 
-- **Hazard qualification:** implemented in `CU` + `HAZERD DETECTION UNIT` via `ReadA` / `ReadB` gating across `ID/EX1`, `EX1/EX2`, and `EX2/MEM`, so unused `000` fields never cause false Load-Use stalls after `LDD`/`POP` into `R0`.
+- **Hazard qualification:** implemented in `CU` + Hazard Detection Unit via `ReadA` / `ReadB` gating across `ID/EX1`, `EX1/EX2`, and `EX2/MEM`, so unused `000` fields never cause false Load-Use stalls after `LDD`/`POP` into `R0`.
 - **SHR carry:** the spec lists C only for SHL (the register list says shifts may change C). The table above follows the instruction list (SHR changes Z/N only), so confirm with the TA. If SHR must update C, swap the FUNC codes so that `FUNC[2]` still equals "no carry".
-- **Immediate / LDM width:** The project spec defines 16-bit immediates (`Imm<15:0>`), whereas the current schematic passes Word 2 directly as a full 32-bit `imm32` with no hardware `SignExtend` block. *(If 16-bit sign-extension is added in VHDL later, insert one `SignExtend` on `DEMUX` → `imm32`.)*
+- **Immediate / LDM width:** The project spec defines 16-bit immediates (`Imm<15:0>`), whereas the current schematic passes Word 2 directly as a full 32-bit `imm32` with no hardware `SignExtend` block. *(If 16-bit sign-extension is added in VHDL later, insert one `SignExtend` on the F2 Immediate DEMUX → `imm32`.)*
 - **Saved flags:** the spec preserves flags for interrupts, and CALL does not push them. This design pushes flags only when `INT` = 1 and restores them with RTI.
-- **Changes from the previous table:** MOVS now has its own opcode (`00111`); `INT`, `HW` and `IDX` bits were added above FUNC in every instruction word; INT moved from the CTRL opcode into the CALL opcode as a one-word variant, and HWINT was added as the hardware-injected interrupt instruction; INT's index moved from `FUNC[2]` to `IDX` (bit 5). The Phase 1 instruction-bit diagrams and the pipeline-register bit counts need to be updated to match.
+- **Changes from the previous table:** MOVS now has its own opcode (`00111`); `INT`, `HW` and `IDX` bits were added above FUNC in every instruction word; INT moved from the CTRL opcode into the CALL opcode as a one-word variant, and HWINT was added as the hardware-injected interrupt instruction; INT's index moved from `FUNC[2]` to `IDX` (bit 5).

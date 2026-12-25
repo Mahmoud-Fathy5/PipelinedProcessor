@@ -4,7 +4,7 @@ use ieee.numeric_std.all;
 
 -- Combinational Control Unit (Decode stage).
 -- Decodes IF/ID.Inst[31:27] (opcode), IF/ID.Inst[2:0] (func), IF/ID.Inst[3] (int_bit),
--- and f2_invalid into fetch/hazard/pipeline control signals per docs/control_unit.md.
+-- and f2_invalid into fetch/hazard/pipeline control signals per docs/units/control_unit.md.
 entity control_unit is
     port(
         opcode       : in  std_logic_vector(4 downto 0); -- IF/ID.Inst[31:27] (op4..op0)
@@ -39,7 +39,7 @@ entity control_unit is
 end control_unit;
 
 architecture rtl of control_unit is
-    -- Internal instruction class decode signals (docs/control_unit.md section 2)
+    -- Internal instruction class decode signals (docs/units/control_unit.md section 2)
     signal is_sys : std_logic;
     signal is_io  : std_logic;
     signal is_alu : std_logic;

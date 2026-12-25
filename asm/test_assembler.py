@@ -2,7 +2,7 @@
 """Independent bit-exact unit tests for the two-pass assembler (`asm/assembler.py`).
 
 All expected 32-bit instruction words in this test suite are computed directly
-from the ISA bit specification in `docs/instructions.md` and `docs/phase1.tex`
+from the ISA bit specification in `docs/instructions/instructions.md`
 (without importing or reusing encoder helpers from `asm/assembler.py`).
 """
 
@@ -60,24 +60,24 @@ class TestAll29InstructionsBitExact(unittest.TestCase):
             ("MOV R1, R2",       [expected_word1_from_bits("00100", "000", "010", "001", "0", "0", "0", "111")], 0),
             ("SWAP R6, R7",      [expected_word1_from_bits("00110", "000", "110", "111", "0", "0", "0", "111")], 0),
             ("CMP R1, R7",       [expected_word1_from_bits("00101", "001", "111", "000", "0", "0", "0", "001")], 0),
-            ("ADD R3, R1, R2",   [0x214C0000], 0),  # Explicit example from docs/instructions.md
+            ("ADD R3, R1, R2",   [0x214C0000], 0),  # Explicit example from docs/instructions/instructions.md
             ("SUB R4, R5, R6",   [expected_word1_from_bits("00100", "101", "110", "100", "0", "0", "0", "001")], 0),
             ("AND R7, R0, R3",   [expected_word1_from_bits("00100", "000", "011", "111", "0", "0", "0", "100")], 0),
             ("IADD R3, R1, 42",  [expected_word1_from_bits("10100", "001", "000", "011", "0", "0", "0", "000"), 42], 0),
             ("SHL R2, 5",        [expected_word1_from_bits("10100", "010", "000", "010", "0", "0", "0", "011"), 5], 0),
             ("SHR R6, 31",       [expected_word1_from_bits("10100", "110", "000", "110", "0", "0", "0", "110"), 31], 0),
             ("LDM R1, 0x1234",   [expected_word1_from_bits("10100", "000", "000", "001", "0", "0", "0", "111"), 0x1234], 0),
-            ("LDD R2, 5(R1)",    [0xC1080000, 0x00000005], 0),  # Explicit example from docs/instructions.md
-            ("STD R4, 8(R5)",    [0xC5800001, 0x00000008], 0),  # Explicit example from docs/instructions.md
+            ("LDD R2, 5(R1)",    [0xC1080000, 0x00000005], 0),  # Explicit example from docs/instructions/instructions.md
+            ("STD R4, 8(R5)",    [0xC5800001, 0x00000008], 0),  # Explicit example from docs/instructions/instructions.md
             ("PUSH R7",          [expected_word1_from_bits("01000", "000", "111", "000", "0", "0", "0", "001")], 0),
             ("POP R0",           [expected_word1_from_bits("01000", "000", "000", "000", "0", "0", "0", "000")], 0),
             ("JZ 0x020",         [expected_word1_from_bits("11100", "000", "000", "000", "0", "0", "0", "000"), 0x020], 0),
             ("JN 0x040",         [expected_word1_from_bits("11100", "000", "000", "000", "0", "0", "0", "010"), 0x040], 0),
             ("JC 0x060",         [expected_word1_from_bits("11100", "000", "000", "000", "0", "0", "0", "100"), 0x060], 0),
-            ("JMP 0x100",        [0xE0000006, 0x00000100], 0),  # Explicit example from docs/instructions.md
-            ("CALL 0x100",       [0xE0000007, 0x00000100], 0),  # Explicit example from docs/instructions.md
-            ("INT 0",            [0xE000000F], 1),              # Explicit example from docs/instructions.md
-            ("INT 1",            [0xE000002F], 1),              # Explicit example from docs/instructions.md
+            ("JMP 0x100",        [0xE0000006, 0x00000100], 0),  # Explicit example from docs/instructions/instructions.md
+            ("CALL 0x100",       [0xE0000007, 0x00000100], 0),  # Explicit example from docs/instructions/instructions.md
+            ("INT 0",            [0xE000000F], 1),              # Explicit example from docs/instructions/instructions.md
+            ("INT 1",            [0xE000002F], 1),              # Explicit example from docs/instructions/instructions.md
             ("RET",              [expected_word1_from_bits("01100", "000", "000", "000", "0", "0", "0", "000")], 0),
             ("RTI",              [expected_word1_from_bits("01100", "000", "000", "000", "0", "0", "0", "010")], 0),
         ]
@@ -919,7 +919,7 @@ class TestRobustnessFixes(unittest.TestCase):
 
 
 class TestHexDefaultMode(unittest.TestCase):
-    """Test --hex / default_hex=True mode for official TestCases/*.asm."""
+    """Test --hex / default_hex=True mode for official asm/testcases/*.asm."""
 
     def test_hex_org_vectors_immediates_shifts_and_offsets(self) -> None:
         src = "\n".join([
@@ -969,9 +969,9 @@ class TestHexDefaultMode(unittest.TestCase):
     def test_cli_hex_official_testcases(self) -> None:
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         asm_script = os.path.join(repo_root, "asm", "assembler.py")
-        tc_dir = os.path.join(repo_root, "TestCases", "TestCases")
+        tc_dir = os.path.join(repo_root, "asm", "testcases")
         with tempfile.TemporaryDirectory() as tmpdir:
-            for name in ("OneOperand", "TwoOperand", "Memory", "Branch"):
+            for name in ("OneOperand", "TwoOperand", "Branch", "BranchPrediction"):
                 in_asm = os.path.join(tc_dir, f"{name}.asm")
                 out_mem = os.path.join(tmpdir, f"{name}.mem")
                 proc = subprocess.run(
