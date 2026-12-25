@@ -25,6 +25,8 @@
   let currentGraph = null;
   let initialized = false;
   let pendingShow = false;
+  let selectedItem = null; // { kind: "node"|"net", id, name, ... }
+  let rebindTimer = null;
 
   function setLoading(show, msg) {
     const el = document.getElementById("rtl-loading");
@@ -100,6 +102,7 @@
 
     const bodyEl = document.getElementById("rtl-insp-body");
     bodyEl.innerHTML = `
+      <div id="rtl-selected-card" class="rtl-selected-card hidden"></div>
       <p style="margin:0;color:var(--text);">${esc(unitMeta.description)}</p>
       <div class="kv-grid">
         <div class="kv-box"><div class="k">Ports</div><div class="v">${st.ports ?? "-"}</div></div>
@@ -117,6 +120,213 @@
     `;
     bodyEl.querySelectorAll("[data-jump]").forEach((btn) => {
       btn.addEventListener("click", () => selectUnit(btn.dataset.jump));
+    });
+    renderSelectedCard();
+  }
+
+  function hasExpandableSubmodules(node, isRoot = true) {
+    if (!node) return false;
+    if (!isRoot && ((node._children && node._children.length) || (node.children && node.children.length))) {
+      return true;
+    }
+    const kids = node.children || node._children || [];
+    return kids.some((k) => hasExpandableSubmodules(k, false));
+  }
+
+  function updateExpandButtons() {
+    const expBtn = document.getElementById("rtl-expand-all");
+    const colBtn = document.getElementById("rtl-collapse-all");
+    if (!expBtn || !colBtn) return;
+    const hasSubs = hasExpandableSubmodules(currentGraph, true);
+    expBtn.disabled = !hasSubs;
+    colBtn.disabled = !hasSubs;
+    expBtn.title = hasSubs ? "Expand all submodules inline" : "No nested submodules in this leaf entity";
+    colBtn.title = hasSubs ? "Collapse all submodules" : "No nested submodules in this leaf entity";
+  }
+
+  function clearSelection() {
+    selectedItem = null;
+    if (svgD3) {
+      svgD3.selectAll(".rtl-focus-dim").classed("rtl-focus-dim", false);
+      svgD3.selectAll(".rtl-focus-node").classed("rtl-focus-node", false);
+      svgD3.selectAll(".rtl-focus-link").classed("rtl-focus-link", false);
+      svgD3.selectAll(".link-selected").classed("link-selected", false);
+    }
+    renderSelectedCard();
+  }
+
+  function getEdgeLabel(d) {
+    return (
+      (d && d.hwMeta && (d.hwMeta.name || (d.hwMeta.parent && d.hwMeta.parent.hwMeta && d.hwMeta.parent.hwMeta.name))) ||
+      ""
+    );
+  }
+
+  function edgeTouchesNode(d, nodeId) {
+    if (!d || !nodeId) return false;
+    const p = d.hwMeta && d.hwMeta.parent ? d.hwMeta.parent : d;
+    if (p.source === nodeId || p.target === nodeId) return true;
+    if (Array.isArray(p.sources) && p.sources.some((s) => s && s[0] === nodeId)) return true;
+    if (Array.isArray(p.targets) && p.targets.some((t) => t && t[0] === nodeId)) return true;
+    if (Array.isArray(d.sources) && d.sources.some((s) => s && s.includes(nodeId))) return true;
+    if (Array.isArray(d.targets) && d.targets.some((t) => t && t.includes(nodeId))) return true;
+    return false;
+  }
+
+  function focusNetByName(netName) {
+    if (!svgD3 || !netName) return;
+    const q = netName.trim().toLowerCase();
+    svgD3.selectAll(".rtl-focus-dim").classed("rtl-focus-dim", false);
+    svgD3.selectAll(".rtl-focus-node").classed("rtl-focus-node", false);
+    svgD3.selectAll(".rtl-focus-link").classed("rtl-focus-link", false);
+    svgD3.selectAll(".link").each(function (d) {
+      const match = getEdgeLabel(d).toLowerCase() === q;
+      window.d3.select(this).classed("rtl-focus-link", match).classed("rtl-focus-dim", !match);
+    });
+    selectedItem = { kind: "net", name: netName, body: ["Click any wire or chip to trace another net."] };
+    renderSelectedCard();
+  }
+
+  function focusNode(d) {
+    if (!svgD3 || !d) return;
+    const nodeId = d.id;
+    const hm = d.hwMeta || {};
+    const connectedNets = [];
+    const seenNets = new Set();
+
+    svgD3.selectAll(".node, .node-operator, .node-external-port").each(function (nd) {
+      const isSelf = nd && nd.id === nodeId;
+      window.d3.select(this).classed("rtl-focus-node", isSelf).classed("rtl-focus-dim", !isSelf);
+    });
+
+    svgD3.selectAll(".link").each(function (ld) {
+      const touches = edgeTouchesNode(ld, nodeId);
+      window.d3.select(this).classed("rtl-focus-link", touches).classed("rtl-focus-dim", !touches);
+      if (touches) {
+        const lbl = getEdgeLabel(ld);
+        if (lbl && !seenNets.has(lbl)) {
+          seenNets.add(lbl);
+          connectedNets.push(lbl);
+        }
+      }
+    });
+
+    const kindLabel = hm.isExternalPort
+      ? "External Port"
+      : hm.cssClass === "node-memory" || hm.cssClass === "node-regfile" || hm.cssClass === "node-blackbox"
+        ? "Blackbox Module"
+        : hm.cssClass === "node-submodule"
+          ? "Submodule (clicked to toggle inline)"
+          : hm.cls === "Operator"
+            ? "Operator / Gate"
+            : hm.cls === "Register"
+              ? "Register / FF"
+              : hm.cls || "Block";
+
+    const portNames = (d.ports || []).map((p) => `${p.direction === "OUTPUT" ? "→" : "←"} ${(p.hwMeta && p.hwMeta.name) || p.id}`);
+    selectedItem = {
+      kind: "node",
+      kindLabel,
+      name: hm.name || hm.cls || nodeId,
+      unitRef: hm.unitRef && manifest && manifest.units.some((u) => u.id === hm.unitRef) ? hm.unitRef : null,
+      body: Array.isArray(hm.bodyText) ? hm.bodyText : [],
+      ports: portNames,
+      nets: connectedNets,
+    };
+    renderSelectedCard();
+  }
+
+  function renderSelectedCard() {
+    const card = document.getElementById("rtl-selected-card");
+    if (!card) return;
+    if (!selectedItem) {
+      card.classList.add("hidden");
+      card.innerHTML = "";
+      return;
+    }
+    card.classList.remove("hidden");
+    if (selectedItem.kind === "net") {
+      card.innerHTML = `
+        <div class="rtl-sel-head">
+          <div>
+            <div class="rtl-sel-kind">Traced Net</div>
+            <div class="rtl-sel-title">${esc(selectedItem.name)}</div>
+          </div>
+          <button class="tool-btn" type="button" data-rtl-clear>Clear</button>
+        </div>
+        <div class="muted" style="font-size:11px;">All segments matching this net are highlighted in the schematic.</div>
+      `;
+    } else {
+      const bodyHtml = selectedItem.body.length
+        ? `<div class="muted" style="font-size:11px;">${selectedItem.body.map(esc).join(" · ")}</div>`
+        : "";
+      const netsHtml = selectedItem.nets.length
+        ? `<div class="rtl-sel-nets">${selectedItem.nets.slice(0, 24).map((n) => `<button type="button" class="rtl-net-chip" data-rtl-net="${esc(n)}">${esc(n)}</button>`).join("")}</div>`
+        : (selectedItem.ports.length ? `<div class="muted" style="font-size:10.5px;">${selectedItem.ports.slice(0, 12).map(esc).join(" · ")}</div>` : "");
+      const jumpHtml = selectedItem.unitRef
+        ? `<button class="tool-btn primary" type="button" data-rtl-open="${esc(selectedItem.unitRef)}">Open ${esc(selectedItem.unitRef)} Schematic →</button>`
+        : "";
+      card.innerHTML = `
+        <div class="rtl-sel-head">
+          <div>
+            <div class="rtl-sel-kind">${esc(selectedItem.kindLabel)}</div>
+            <div class="rtl-sel-title">${esc(selectedItem.name)}</div>
+          </div>
+          <button class="tool-btn" type="button" data-rtl-clear>Clear</button>
+        </div>
+        ${bodyHtml}
+        ${netsHtml}
+        <div class="rtl-sel-actions">${jumpHtml}</div>
+      `;
+    }
+    const clr = card.querySelector("[data-rtl-clear]");
+    if (clr) clr.addEventListener("click", clearSelection);
+    const op = card.querySelector("[data-rtl-open]");
+    if (op) op.addEventListener("click", () => selectUnit(op.dataset.rtlOpen));
+    card.querySelectorAll("[data-rtl-net]").forEach((btn) => {
+      btn.addEventListener("click", () => focusNetByName(btn.dataset.rtlNet));
+    });
+  }
+
+  function bindInteractiveHandlers() {
+    if (!svgD3) return;
+    svgD3.selectAll(".node, .node-operator, .node-external-port").on("click.rtlInsp", function (event, d) {
+      const elNode = window.d3.select(this);
+      // Let d3-hwschematic handle inline expand/collapse on submodules, then re-bind after relayout
+      if (elNode.classed("node-submodule")) {
+        selectedItem = {
+          kind: "node",
+          kindLabel: "Submodule (toggling inline)",
+          name: (d && d.hwMeta && d.hwMeta.name) || "submodule",
+          unitRef: d && d.hwMeta && d.hwMeta.unitRef && manifest && manifest.units.some((u) => u.id === d.hwMeta.unitRef) ? d.hwMeta.unitRef : null,
+          body: ["Click again to toggle inline expansion, or open it as a full schematic."],
+          ports: [],
+          nets: [],
+        };
+        renderSelectedCard();
+        if (rebindTimer) clearTimeout(rebindTimer);
+        rebindTimer = setTimeout(() => {
+          bindInteractiveHandlers();
+          updateExpandButtons();
+          highlightMatches(document.getElementById("rtl-net-search").value);
+        }, 280);
+        return;
+      }
+      event.stopPropagation();
+      focusNode(d);
+    });
+
+    svgD3.selectAll(".link-wrap, .link").on("click.rtlInsp", function (event, d) {
+      event.stopPropagation();
+      const lbl = getEdgeLabel(d);
+      if (lbl) {
+        selectedItem = { kind: "net", name: lbl };
+        renderSelectedCard();
+      }
+    });
+
+    svgD3.on("click.rtlClear", (event) => {
+      if (event.target === svgD3.node()) clearSelection();
     });
   }
 
@@ -195,7 +405,10 @@
     setLoading(true, expand ? "Expanding submodules…" : "Collapsing submodules…");
     hwSchematic.bindData(currentGraph).then(() => {
       setLoading(false);
+      updateExpandButtons();
+      bindInteractiveHandlers();
       fitSchematic();
+      highlightMatches(document.getElementById("rtl-net-search").value);
     }).catch((err) => {
       setLoading(false);
       setBanner(`Layout error: ${esc(err && err.message ? err.message : err)}`, "err");
@@ -207,13 +420,12 @@
     const q = (query || "").trim().toLowerCase();
     svgD3.selectAll(".rtl-match").classed("rtl-match", false);
     if (!q) return;
-    svgD3.selectAll(".node, .node-external-port").each(function (d) {
-      const name = (d && d.hwMeta && (d.hwMeta.name + " " + d.hwMeta.cls) || "").toLowerCase();
+    svgD3.selectAll(".node, .node-operator, .node-external-port").each(function (d) {
+      const name = (d && d.hwMeta && `${d.hwMeta.name || ""} ${d.hwMeta.cls || ""}` || "").toLowerCase();
       if (name.includes(q)) window.d3.select(this).classed("rtl-match", true);
     });
     svgD3.selectAll(".link").each(function (d) {
-      const nm = ((d && d.hwMeta && (d.hwMeta.name || (d.hwMeta.parent && d.hwMeta.parent.hwMeta && d.hwMeta.parent.hwMeta.name))) || "").toLowerCase();
-      if (nm.includes(q)) window.d3.select(this).classed("rtl-match", true);
+      if (getEdgeLabel(d).toLowerCase().includes(q)) window.d3.select(this).classed("rtl-match", true);
     });
   }
 
@@ -245,6 +457,10 @@
       svgD3.attr("width", wrapW).attr("height", wrapH);
 
       await hwSchematic.bindData(currentGraph);
+      selectedItem = null;
+      renderSelectedCard();
+      updateExpandButtons();
+      bindInteractiveHandlers();
       setLoading(false);
       requestAnimationFrame(() => fitSchematic(false));
       highlightMatches(document.getElementById("rtl-net-search").value);
@@ -263,7 +479,7 @@
       if (manifest.source === "ghdl-yosys-rtl") {
         badge.className = "badge ok";
         badge.textContent = "Synthesized RTL · GHDL + Yosys";
-        setBanner("<strong>Live GHDL + Yosys RTL netlists.</strong> Click any submodule to expand inline; <code>memory</code> &amp; <code>register_file</code> are kept blackboxed in <code>processor</code>.", "ok");
+        setBanner("<strong>Live GHDL + Yosys RTL netlists.</strong> Click any block, gate, port, or wire to inspect &amp; trace; click submodules to expand inline (<code>memory</code> &amp; <code>register_file</code> stay blackboxed in <code>processor</code>).", "ok");
       } else {
         badge.className = "badge warn";
         badge.textContent = "Structural Preview";

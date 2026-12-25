@@ -295,6 +295,11 @@ class TestYosysToHwSchematic(unittest.TestCase):
                 }
                 if uid == "processor":
                     mod["cells"] = {
+                        "u_cu": {
+                            "type": "control_unit",
+                            "port_directions": {"clk": "input", "q": "output"},
+                            "connections": {"clk": [2], "q": [6]},
+                        },
                         "u_fetch": {
                             "type": "fetch_stage",
                             "port_directions": {"clk": "input", "q": "output"},
@@ -322,6 +327,15 @@ class TestYosysToHwSchematic(unittest.TestCase):
                             "fetch_stage": {"attributes": {"blackbox": "1"}, "ports": {}, "cells": {}},
                         }
                     }
+                elif uid == "execute1_stage":
+                    mod["cells"] = {
+                        "u_alu": {
+                            "type": "alu",
+                            "port_directions": {"clk": "input", "q": "output"},
+                            "connections": {"clk": [2], "q": [3]},
+                        },
+                    }
+                    raw = {"modules": {"execute1_stage": mod}}
                 else:
                     raw = {"modules": {uid: mod}}
                 (yosys_dir / f"{uid}.json").write_text(json.dumps(raw), encoding="utf-8")
@@ -329,14 +343,22 @@ class TestYosysToHwSchematic(unittest.TestCase):
             conv.run_yosys_mode(yosys_dir, out_dir, manifest_path, REPO_ROOT / "src")
             proc_graph = json.loads((out_dir / "processor.json").read_text(encoding="utf-8"))
             validate_hwschematic_tree(proc_graph, self)
+            self.assertEqual(proc_graph["hwMeta"]["cls"], "processor")
 
             by_cls = {c["hwMeta"]["cls"]: c for c in proc_graph["children"]}
+            self.assertIn("_children", by_cls["control_unit"])
             self.assertIn("_children", by_cls["fetch_stage"])
             self.assertEqual(by_cls["fetch_stage"]["hwMeta"]["cssClass"], "node-submodule")
             self.assertNotIn("_children", by_cls["memory"])
             self.assertEqual(by_cls["memory"]["hwMeta"]["cssClass"], "node-memory")
             self.assertNotIn("_children", by_cls["register_file"])
             self.assertEqual(by_cls["register_file"]["hwMeta"]["cssClass"], "node-regfile")
+
+            ex1_graph = json.loads((out_dir / "execute1_stage.json").read_text(encoding="utf-8"))
+            validate_hwschematic_tree(ex1_graph, self)
+            self.assertEqual(ex1_graph["hwMeta"]["cls"], "execute1_stage")
+            ex1_by_cls = {c["hwMeta"]["cls"]: c for c in ex1_graph["children"]}
+            self.assertIn("_children", ex1_by_cls["alu"])
 
 
 if __name__ == "__main__":

@@ -397,13 +397,13 @@ def _friendly_cell_title(cell_type: str, cell_name: str) -> tuple[str, str, str,
 # Mode 1: Yosys JSON -> d3-hwschematic ELK JSON
 # ---------------------------------------------------------------------------
 def _find_top_module_name(modules: dict[str, Any], preferred: str) -> str:
-    for mname, mdef in modules.items():
-        if _is_attr_true(mdef.get("attributes"), "top"):
-            return mname
     if preferred in modules:
         return preferred
     for mname in modules:
         if mname.lstrip("\\").lower() == preferred.lower():
+            return mname
+    for mname, mdef in modules.items():
+        if _is_attr_true(mdef.get("attributes"), "top"):
             return mname
     return next(iter(modules.keys()))
 
@@ -1259,7 +1259,11 @@ def _stitch_child_modules(
             elif clean != uid:
                 existing = modules.get(ctype)
                 if existing is None or _is_blackbox_module(existing):
-                    modules[ctype] = mod_by_clean[clean]
+                    child_copy = dict(mod_by_clean[clean])
+                    attrs = dict(child_copy.get("attributes") or {})
+                    attrs.pop("top", None)
+                    child_copy["attributes"] = attrs
+                    modules[ctype] = child_copy
                     queue.append(ctype)
 
     return {"modules": modules}

@@ -684,11 +684,46 @@ code, .mono {
 .d3-hwschematic.node-operator text { fill: var(--node-text); }
 .d3-hwschematic .port { stroke: var(--wire-default); fill: var(--wire-default); opacity: 0.9; }
 .d3-hwschematic .port text { stroke: none; fill: var(--text-muted); font-size: 10px; }
-.d3-hwschematic .link { stroke: var(--wire-default); stroke-opacity: 0.85; stroke-width: 1.3px; fill: none; }
+.d3-hwschematic .link { stroke: var(--wire-default); stroke-opacity: 0.85; stroke-width: 1.3px; fill: none; transition: opacity 0.16s ease, stroke-width 0.16s ease; }
+.d3-hwschematic .link-wrap { stroke-width: 18px !important; cursor: pointer; }
 .d3-hwschematic .link-selected { stroke: var(--wire-active) !important; stroke-width: 2.6px !important; stroke-opacity: 1 !important; }
 .d3-hwschematic .link-wrap.link-wrap-activated { stroke: var(--wire-hover) !important; stroke-opacity: 0.55; }
+.d3-hwschematic .node, .d3-hwschematic .node-operator, .d3-hwschematic .node-external-port { cursor: pointer; transition: opacity 0.16s ease, filter 0.16s ease; }
+.d3-hwschematic .node:hover rect, .d3-hwschematic .node-external-port:hover rect { filter: drop-shadow(0 0 6px var(--c-fetch)); }
+.d3-hwschematic .node-operator:hover { filter: drop-shadow(0 0 6px var(--c-fetch)); }
+.d3-hwschematic .rtl-focus-dim { opacity: 0.22 !important; }
+.d3-hwschematic .rtl-focus-node rect, .d3-hwschematic .rtl-focus-node.node-operator { stroke: var(--c-fetch) !important; stroke-width: 2.6px !important; filter: drop-shadow(0 0 8px var(--c-fetch)); opacity: 1 !important; }
+.d3-hwschematic .rtl-focus-link { stroke: var(--c-fetch) !important; stroke-width: 2.4px !important; stroke-opacity: 1 !important; opacity: 1 !important; }
 .d3-hwschematic .rtl-match rect { stroke: var(--c-branch) !important; stroke-width: 3px !important; }
+.d3-hwschematic .node-operator.rtl-match { stroke: var(--c-branch) !important; stroke-width: 2.8px !important; filter: drop-shadow(0 0 6px var(--c-branch)); }
 .d3-hwschematic .link.rtl-match { stroke: var(--c-branch) !important; stroke-width: 3px !important; stroke-opacity: 1 !important; }
+.rtl-selected-card {
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  border-radius: 9px;
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-fetch);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rtl-selected-card.hidden { display: none; }
+.rtl-sel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.rtl-sel-title { font-family: "JetBrains Mono", monospace; font-size: 12px; font-weight: 700; color: var(--text); word-break: break-word; }
+.rtl-sel-kind { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--c-fetch); }
+.rtl-sel-nets { display: flex; flex-wrap: wrap; gap: 4px; max-height: 110px; overflow-y: auto; }
+.rtl-net-chip {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.rtl-net-chip:hover { border-color: var(--c-fetch); color: var(--c-fetch); }
+.rtl-sel-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .d3-hwschematic-tooltip {
   background: var(--bg-elev) !important;
   color: var(--text) !important;
