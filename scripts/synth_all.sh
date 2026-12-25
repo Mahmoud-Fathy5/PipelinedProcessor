@@ -42,11 +42,11 @@ entity memory is
         write_data : in  std_logic_vector(31 downto 0);
         read_data  : out std_logic_vector(31 downto 0)
     );
+    attribute blackbox : boolean;
+    attribute blackbox of memory : entity is true;
 end entity memory;
 
 architecture blackbox of memory is
-    attribute blackbox : boolean;
-    attribute blackbox of memory : entity is true;
 begin
 end architecture blackbox;
 VHDL
@@ -67,11 +67,11 @@ entity register_file is
         read_data1 : out std_logic_vector(31 downto 0);
         read_data2 : out std_logic_vector(31 downto 0)
     );
+    attribute blackbox : boolean;
+    attribute blackbox of register_file : entity is true;
 end entity register_file;
 
 architecture blackbox of register_file is
-    attribute blackbox : boolean;
-    attribute blackbox of register_file : entity is true;
 begin
 end architecture blackbox;
 VHDL
@@ -106,7 +106,8 @@ TOP_FILES=(
     src/writeback_stage.vhd
     src/processor.vhd
 )
-synth_unit processor "${TOP_FILES[@]}"
+echo "==> Synthesizing processor ..."
+yosys -m ghdl -q -p "ghdl --std=08 ${TOP_FILES[*]} -e processor; blackbox memory register_file; prep -top processor; opt_clean; write_json $OUT_DIR/processor.json"
 
 # 4) All 6 pipeline stages (execute1_stage keeps alu & ccr_reg; memory_stage keeps sp_unit)
 synth_unit fetch_stage     src/fetch_stage.vhd
