@@ -1221,19 +1221,75 @@ def _extract_ports_summary(entities: dict[str, dict[str, Any]], unit_id: str) ->
     return [{"name": p["name"], "direction": p["direction"], "width": p["width"]} for p in ent["ports"]]
 
 
+def _stitch_child_modules(
+    raw: dict[str, Any],
+    uid: str,
+    mod_by_clean: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Attach individually synthesized child modules and enforce memory/register_file blackboxes."""
+    orig_modules = raw.get("modules", {})
+    modules: dict[str, Any] = dict(orig_modules)
+    queue: list[str] = list(orig_modules.keys())
+    visited: set[str] = set()
+
+    while queue:
+        mname = queue.pop(0)
+        if mname in visited:
+            continue
+        visited.add(mname)
+        mod_def = modules.get(mname)
+        if not isinstance(mod_def, dict):
+            continue
+        for cdef in mod_def.get("cells", {}).values():
+            ctype = cdef.get("type", "")
+            if not ctype or ctype.startswith("$"):
+                continue
+            clean = _clean_name(ctype).lower()
+            if clean not in mod_by_clean:
+                continue
+            if clean in ("memory", "register_file") and uid != clean:
+                existing = modules.get(ctype, {})
+                ports = existing.get("ports") or mod_by_clean[clean].get("ports", {})
+                modules[ctype] = {
+                    "attributes": {"blackbox": "00000000000000000000000000000001"},
+                    "ports": ports,
+                    "cells": {},
+                    "netnames": {},
+                }
+            elif clean != uid:
+                existing = modules.get(ctype)
+                if existing is None or _is_blackbox_module(existing):
+                    modules[ctype] = mod_by_clean[clean]
+                    queue.append(ctype)
+
+    return {"modules": modules}
+
+
 def run_yosys_mode(yosys_dir: Path, out_dir: Path, manifest_path: Path, src_dir: Path | None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     entities = parse_vhdl_entities(src_dir) if (src_dir and src_dir.is_dir()) else {}
 
-    units_meta: list[dict[str, Any]] = []
+    # Pre-load all 24 netlists so hierarchical parents can stitch unbound synthesized children
+    raw_by_uid: dict[str, dict[str, Any]] = {}
+    mod_by_clean: dict[str, dict[str, Any]] = {}
     for entry in UNIT_CATALOG:
         uid = entry["id"]
         in_path = yosys_dir / f"{uid}.json"
         if not in_path.is_file():
             raise FileNotFoundError(f"Missing Yosys JSON netlist: {in_path}")
         raw = json.loads(in_path.read_text(encoding="utf-8"))
-        graph, stats = convert_yosys_json(raw, uid)
+        raw_by_uid[uid] = raw
+        mods = raw.get("modules", {})
+        if mods:
+            top_name = _find_top_module_name(mods, uid)
+            mod_by_clean[uid.lower()] = mods[top_name]
+
+    units_meta: list[dict[str, Any]] = []
+    for entry in UNIT_CATALOG:
+        uid = entry["id"]
+        stitched = _stitch_child_modules(raw_by_uid[uid], uid, mod_by_clean)
+        graph, stats = convert_yosys_json(stitched, uid)
         out_path = out_dir / f"{uid}.json"
         out_path.write_text(json.dumps(graph, separators=(",", ":")), encoding="utf-8")
         units_meta.append(

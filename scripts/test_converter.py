@@ -271,6 +271,73 @@ class TestYosysToHwSchematic(unittest.TestCase):
             self.assertIn("_children", by_cls["execute1_stage"])
             self.assertIn("_children", by_cls["memory_stage"])
 
+    def test_yosys_dir_stitching_keeps_blackboxes_and_expands_submodules(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            yosys_dir = Path(tmp) / "yosys"
+            out_dir = Path(tmp) / "schematics"
+            manifest_path = Path(tmp) / "manifest.json"
+            yosys_dir.mkdir(parents=True, exist_ok=True)
+
+            # Populate minimal standalone netlists for all 24 entities
+            for entry in conv.UNIT_CATALOG:
+                uid = entry["id"]
+                mod: dict[str, Any] = {
+                    "attributes": {"top": "00000000000000000000000000000001"},
+                    "ports": {"clk": {"direction": "input", "bits": [2]}, "q": {"direction": "output", "bits": [3]}},
+                    "cells": {
+                        "ff0": {
+                            "type": "$dff",
+                            "port_directions": {"CLK": "input", "D": "input", "Q": "output"},
+                            "connections": {"CLK": [2], "D": [2], "Q": [3]},
+                        }
+                    },
+                    "netnames": {"clk": {"hide_name": 0, "bits": [2]}, "q": {"hide_name": 0, "bits": [3]}},
+                }
+                if uid == "processor":
+                    mod["cells"] = {
+                        "u_fetch": {
+                            "type": "fetch_stage",
+                            "port_directions": {"clk": "input", "q": "output"},
+                            "connections": {"clk": [2], "q": [3]},
+                        },
+                        "u_mem": {
+                            "type": "memory",
+                            "port_directions": {"clk": "input", "q": "output"},
+                            "connections": {"clk": [2], "q": [4]},
+                        },
+                        "u_rf": {
+                            "type": "register_file",
+                            "port_directions": {"clk": "input", "q": "output"},
+                            "connections": {"clk": [2], "q": [5]},
+                        },
+                    }
+                    mod["ports"] = {
+                        "clk": {"direction": "input", "bits": [2]},
+                        "q": {"direction": "output", "bits": [3]},
+                    }
+                    # Simulate unbound component stubs in processor.json
+                    raw = {
+                        "modules": {
+                            "processor": mod,
+                            "fetch_stage": {"attributes": {"blackbox": "1"}, "ports": {}, "cells": {}},
+                        }
+                    }
+                else:
+                    raw = {"modules": {uid: mod}}
+                (yosys_dir / f"{uid}.json").write_text(json.dumps(raw), encoding="utf-8")
+
+            conv.run_yosys_mode(yosys_dir, out_dir, manifest_path, REPO_ROOT / "src")
+            proc_graph = json.loads((out_dir / "processor.json").read_text(encoding="utf-8"))
+            validate_hwschematic_tree(proc_graph, self)
+
+            by_cls = {c["hwMeta"]["cls"]: c for c in proc_graph["children"]}
+            self.assertIn("_children", by_cls["fetch_stage"])
+            self.assertEqual(by_cls["fetch_stage"]["hwMeta"]["cssClass"], "node-submodule")
+            self.assertNotIn("_children", by_cls["memory"])
+            self.assertEqual(by_cls["memory"]["hwMeta"]["cssClass"], "node-memory")
+            self.assertNotIn("_children", by_cls["register_file"])
+            self.assertEqual(by_cls["register_file"]["hwMeta"]["cssClass"], "node-regfile")
+
 
 if __name__ == "__main__":
     unittest.main()
