@@ -8,3 +8,6 @@ quartus/output_files/
 *.rpt
 *.qws
 asm/__pycache__/
+build/
+_site/
+.archify/

@@ -1,0 +1,80 @@
+name: Build & Deploy GitHub Pages (Architecture + Synthesized RTL)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  synthesize:
+    runs-on: ubuntu-latest
+    container:
+      image: hdlc/ghdl:yosys
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Synthesize all VHDL units with GHDL + Yosys
+        run: bash scripts/synth_all.sh
+
+      - name: Upload Yosys JSON netlists
+        uses: actions/upload-artifact@v4
+        with:
+          name: yosys-json
+          path: build/yosys
+          if-no-files-found: error
+
+  build-site:
+    needs: synthesize
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Yosys JSON netlists
+        uses: actions/download-artifact@v4
+        with:
+          name: yosys-json
+          path: build/yosys
+
+      - name: Run converter unit tests
+        run: python3 -m unittest scripts/test_converter.py -v
+
+      - name: Stage static site and convert netlists for d3-hwschematic
+        run: |
+          rm -rf _site
+          mkdir -p _site/data/schematics
+          cp -r site/. _site/
+          rm -rf _site/data/schematics/*
+          python3 scripts/yosys_to_hwschematic.py \
+            --yosys-dir build/yosys \
+            --out-dir _site/data/schematics \
+            --manifest _site/data/manifest.json \
+            --src-dir src
+          cp docs/master/design/Diagram.drawio.svg _site/data/Diagram.drawio.svg
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build-site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
