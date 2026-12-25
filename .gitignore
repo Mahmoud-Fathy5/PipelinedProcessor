@@ -7,7 +7,8 @@ quartus/output_files/
 *.sof
 *.rpt
 *.qws
-asm/__pycache__/
+__pycache__/
+*.pyc
 build/
 _site/
 .archify/
