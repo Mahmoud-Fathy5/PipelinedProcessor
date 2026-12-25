@@ -1,0 +1,2435 @@
+{
+  "source": "vhdl-structural-preview",
+  "sourceLabel": "Structural Preview (run GitHub Action for gate-level RTL)",
+  "unitCount": 24,
+  "units": [
+    {
+      "id": "processor",
+      "title": "processor (Top Level)",
+      "category": "top",
+      "vhdlFile": "src/processor.vhd",
+      "stage": "TOP",
+      "description": "6-stage pipelined Von-Neumann processor connecting all stages, registers, hazard/forwarding/interrupt/FSM units, with memory & register_file blackboxed.",
+      "schematic": "data/schematics/processor.json",
+      "stats": {
+        "ports": 5,
+        "cells": 20,
+        "nets": 134,
+        "edges": 132,
+        "submodules": [
+          "control_unit",
+          "decode_stage",
+          "ex1_ex2_reg",
+          "ex2_mem_reg",
+          "execute1_stage",
+          "execute2_stage",
+          "fetch_stage",
+          "forwarding_unit",
+          "hazard_detection_unit",
+          "hlt_fsm",
+          "id_ex1_reg",
+          "if_id_reg",
+          "int_unit",
+          "mem_wb_reg",
+          "memory_stage",
+          "pc_f2_reg",
+          "rst_fsm",
+          "writeback_stage"
+        ],
+        "blackboxes": [
+          "memory",
+          "register_file"
+        ],
+        "cellBreakdown": {
+          "submodule": 18,
+          "blackbox": 2
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "intr",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "in_port",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "out_port",
+          "direction": "output",
+          "width": 32
+        }
+      ]
+    },
+    {
+      "id": "fetch_stage",
+      "title": "fetch_stage",
+      "category": "stages",
+      "vhdlFile": "src/fetch_stage.vhd",
+      "stage": "F1/F2",
+      "description": "Two-cycle Fetch front end (F1 PC & Mem MUXes with rst_eff guard; F2 Imm32 DEMUX, HWINT injection, SWAP->MOVS, IF/ID flush).",
+      "schematic": "data/schematics/fetch_stage.json",
+      "stats": {
+        "ports": 32,
+        "cells": 1,
+        "nets": 32,
+        "edges": 32,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hlt_pc_en",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_memory_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_mem_read",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_mem_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_stage_addr",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "redirect_active",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "refetch",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_target",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "mem_wb_ret",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ret_target",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "uncond_jump_call",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "pc_f2",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "f2_flush",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_wb_mem_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_read_data",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "imm32_valid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "inject_hwint",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "is_swp",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "if_id_instr",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "flush_if_id",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "is_int",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "int_index",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "pc_out",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "mem_addr_out",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "mem_read_out",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "mem_write_out",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "f2_invalid_out",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "f2_imm32_out",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "f2_inst_out",
+          "direction": "output",
+          "width": 32
+        }
+      ]
+    },
+    {
+      "id": "decode_stage",
+      "title": "decode_stage",
+      "category": "stages",
+      "vhdlFile": "src/decode_stage.vhd",
+      "stage": "ID",
+      "description": "Instruction field slicing, HWINT detection, early unconditional jump/call gating, IF/ID enable, and 3-bit M-code packing.",
+      "schematic": "data/schematics/decode_stage.json",
+      "stats": {
+        "ports": 45,
+        "cells": 1,
+        "nets": 45,
+        "edges": 45,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "if_id_instr",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "f2_invalid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "stall_id",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hlt_en",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump_taken",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_wb_ret",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rf_read_data2",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "f2_imm32",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "is_swp",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "read_a",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "jump_or_call",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "alu_src",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "in_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "out_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "movs",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "flag_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "carry_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "setc",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_read",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "stack_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ret_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "call_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "int_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "reg_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "opcode",
+          "direction": "output",
+          "width": 5
+        },
+        {
+          "name": "a",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "b",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "d",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "hdu_a",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "hdu_read_a",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "func",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "ex1_func",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "int_bit",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "id_hwint",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "uncond_jump_call",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "if_id_en",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "id_read_data2",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "id_imm12",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "ex1_ctrl",
+          "direction": "output",
+          "width": 7
+        },
+        {
+          "name": "ex2_ctrl",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "m_ctrl",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "wb_ctrl",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "id": "execute1_stage",
+      "title": "execute1_stage",
+      "category": "stages",
+      "vhdlFile": "src/execute1_stage.vhd",
+      "stage": "EX1",
+      "description": "Forwarding MUXes A/B, 3-way Port B priority MUX (IN.PORT > Imm32 > FwdB), ALU & CCR_REG instances, and OUT.PORT register.",
+      "schematic": "data/schematics/execute1_stage.json",
+      "stats": {
+        "ports": 23,
+        "cells": 2,
+        "nets": 23,
+        "edges": 12,
+        "submodules": [
+          "alu",
+          "ccr_reg"
+        ],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "submodule": 2,
+          "blackbox": 0
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff_n",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "id_ex1_read_data1",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "id_ex1_read_data2",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "id_ex1_imm",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "id_ex1_func",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "id_ex1_ex1",
+          "direction": "input",
+          "width": 7
+        },
+        {
+          "name": "fwd_a",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "fwd_b",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "ex1_ex2_calc_value",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "ex2_mem_calc_value",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "wb_write_data",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "in_port",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "rti_flags",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_wb_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_jump_func",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "calc_value",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "fwd_a_addr",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "imm_addr",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "ccr_out",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "out_port",
+          "direction": "output",
+          "width": 32
+        }
+      ]
+    },
+    {
+      "id": "execute2_stage",
+      "title": "execute2_stage",
+      "category": "stages",
+      "vhdlFile": "src/execute2_stage.vhd",
+      "stage": "EX2",
+      "description": "Conditional branch resolution (JZ/JN/JC), shared 12-bit EA / saved-PC adder, and RTI flag derivation.",
+      "schematic": "data/schematics/execute2_stage.json",
+      "stats": {
+        "ports": 13,
+        "cells": 1,
+        "nets": 13,
+        "edges": 13,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "ex1_ex2_read_data1",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "ex1_ex2_imm",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "ex1_ex2_pc",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "ex1_ex2_func",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex1_ex2_hwint",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_m",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex1_ex2_wb",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "ccr",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "cond_jump_taken",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "cond_target",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "calc_addr",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "wb_out",
+          "direction": "output",
+          "width": 3
+        }
+      ]
+    },
+    {
+      "id": "memory_stage",
+      "title": "memory_stage",
+      "category": "stages",
+      "vhdlFile": "src/memory_stage.vhd",
+      "stage": "MEM",
+      "description": "3-bit M-code decoder, sp_unit instance, SP vs EA address MUX, and StoreData/CCR packing.",
+      "schematic": "data/schematics/memory_stage.json",
+      "stats": {
+        "ports": 14,
+        "cells": 1,
+        "nets": 9,
+        "edges": 4,
+        "submodules": [
+          "sp_unit"
+        ],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "submodule": 1,
+          "blackbox": 0
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff_n",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_calc_value",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "ex2_mem_calc_addr",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "ex2_mem_ccr",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex2_mem_func0",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_m",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_addr",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "store_data",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "sp_val",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "mem_read",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "mem_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "memory_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "ret_rti",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "writeback_stage",
+      "title": "writeback_stage",
+      "category": "stages",
+      "vhdlFile": "src/writeback_stage.vhd",
+      "stage": "WB",
+      "description": "MemToReg writeback MUX, RTI flag slice [31:29], and return PC slice [11:0].",
+      "schematic": "data/schematics/writeback_stage.json",
+      "stats": {
+        "ports": 8,
+        "cells": 1,
+        "nets": 8,
+        "edges": 8,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "mem_wb_wb",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_wb_calc_value",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "mem_read_data",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "reg_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "rti",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "wb_write_data",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "rti_flags",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "ret_target_pc",
+          "direction": "output",
+          "width": 12
+        }
+      ]
+    },
+    {
+      "id": "pc_f2_reg",
+      "title": "pc_f2_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "F1\u2192F2",
+      "description": "13-bit F1/F2 register: 12-bit PC_F2 (enabled) + 1-bit f2_flush (presets to '1' on rst_eff).",
+      "schematic": "data/schematics/pc_f2_reg.json",
+      "stats": {
+        "ports": 7,
+        "cells": 1,
+        "nets": 7,
+        "edges": 7,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "en",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "pc_in",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "f2_flush_d",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "pc_f2",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "f2_flush",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "if_id_reg",
+      "title": "if_id_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "F2\u2192ID",
+      "description": "44-bit IF/ID register: 32-bit instruction word + 12-bit PC (enabled by HLT_EN & ~Stall_ID).",
+      "schematic": "data/schematics/if_id_reg.json",
+      "stats": {
+        "ports": 7,
+        "cells": 1,
+        "nets": 7,
+        "edges": 7,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "en",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "instr_in",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "pc_in",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "instr",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "pc",
+          "direction": "output",
+          "width": 12
+        }
+      ]
+    },
+    {
+      "id": "id_ex1_reg",
+      "title": "id_ex1_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "ID\u2192EX1",
+      "description": "ID/EX1 pipeline register carrying operands, 12-bit imm/PC, A/B/D/func, HWINT, and control bundles (flush zeroes controls + HWINT).",
+      "schematic": "data/schematics/id_ex1_reg.json",
+      "stats": {
+        "ports": 29,
+        "cells": 1,
+        "nets": 29,
+        "edges": 29,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "flush",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "read_data1_i",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "read_data2_i",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "imm_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "pc_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "a_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "b_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "d_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "func_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "hwint_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_i",
+          "direction": "input",
+          "width": 7
+        },
+        {
+          "name": "ex2_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "m_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "wb_i",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "read_data1_o",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "read_data2_o",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "imm_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "pc_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "a_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "b_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "d_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "func_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "hwint_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "ex1_o",
+          "direction": "output",
+          "width": 7
+        },
+        {
+          "name": "ex2_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "m_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "wb_o",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "id": "ex1_ex2_reg",
+      "title": "ex1_ex2_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "EX1\u2192EX2",
+      "description": "EX1/EX2 pipeline register carrying calc_value, 12-bit base/imm/PC, D/func, HWINT, and control bundles.",
+      "schematic": "data/schematics/ex1_ex2_reg.json",
+      "stats": {
+        "ports": 23,
+        "cells": 1,
+        "nets": 23,
+        "edges": 23,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "flush",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "calc_value_i",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "read_data1_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "imm_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "pc_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "d_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "func_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "hwint_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "m_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "wb_i",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "calc_value_o",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "read_data1_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "imm_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "pc_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "d_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "func_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "hwint_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "ex2_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "m_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "wb_o",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "id": "ex2_mem_reg",
+      "title": "ex2_mem_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "EX2\u2192MEM",
+      "description": "EX2/MEM pipeline register carrying calc_value, calc_addr, CCR, D, func0, HWINT, M-code, and WB bundle.",
+      "schematic": "data/schematics/ex2_mem_reg.json",
+      "stats": {
+        "ports": 18,
+        "cells": 1,
+        "nets": 18,
+        "edges": 18,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "calc_value_i",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "calc_addr_i",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "ccr_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "d_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "func0_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hwint_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "m_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "wb_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "calc_value_o",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "calc_addr_o",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "ccr_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "d_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "func0_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "hwint_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "m_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "wb_o",
+          "direction": "output",
+          "width": 3
+        }
+      ]
+    },
+    {
+      "id": "mem_wb_reg",
+      "title": "mem_wb_reg",
+      "category": "registers",
+      "vhdlFile": "src/pipeline_regs.vhd",
+      "stage": "MEM\u2192WB",
+      "description": "40-bit MEM/WB pipeline register (always enabled for lockstep with synchronous M10K Mem.ReadData).",
+      "schematic": "data/schematics/mem_wb_reg.json",
+      "stats": {
+        "ports": 12,
+        "cells": 1,
+        "nets": 12,
+        "edges": 12,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "calc_value_i",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "d_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "wb_i",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_op_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ret_rti_i",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "calc_value_o",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "d_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "wb_o",
+          "direction": "output",
+          "width": 3
+        },
+        {
+          "name": "mem_op_o",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "ret_rti_o",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "alu",
+      "title": "alu",
+      "category": "units",
+      "vhdlFile": "src/alu.vhd",
+      "stage": "EX1",
+      "description": "32-bit ALU driven by FUNC[2:0]: shared 33-bit add/sub/inc adder, reversible 5-stage barrel shifter, AND/NOT/PASS-B.",
+      "schematic": "data/schematics/alu.json",
+      "stats": {
+        "ports": 7,
+        "cells": 1,
+        "nets": 7,
+        "edges": 7,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "a",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "b",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "func",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "result",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "z",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "n",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "c",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "control_unit",
+      "title": "control_unit",
+      "category": "units",
+      "vhdlFile": "src/control_unit.vhd",
+      "stage": "ID",
+      "description": "Combinational decoder generating class flags, ReadA/ReadB, ALU/CCR/MEM/stack/branch/interrupt controls.",
+      "schematic": "data/schematics/control_unit.json",
+      "stats": {
+        "ports": 28,
+        "cells": 1,
+        "nets": 28,
+        "edges": 28,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "opcode",
+          "direction": "input",
+          "width": 5
+        },
+        {
+          "name": "func",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "int_bit",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "f2_invalid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "imm32_valid",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "w8_imm32",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "is_swp",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "jump_or_call",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "is_hlt",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "read_a",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "read_b",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "alu_src",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "in_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "out_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "movs",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flag_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "carry_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "setc",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "mem_read",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "mem_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "memory_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "stack_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "ret_rti",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "call_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "int_op",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "reg_write",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "mem_to_reg",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "forwarding_unit",
+      "title": "forwarding_unit",
+      "category": "units",
+      "vhdlFile": "src/forwarding_unit.vhd",
+      "stage": "EX1",
+      "description": "EX1/EX2 > EX2/MEM > MEM/WB forwarding priority with MemToReg load guard and MOVS EX1/EX2 mask.",
+      "schematic": "data/schematics/forwarding_unit.json",
+      "stats": {
+        "ports": 13,
+        "cells": 1,
+        "nets": 13,
+        "edges": 13,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "id_ex1_a",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "id_ex1_b",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "id_ex1_movs",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex1_ex2_reg_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex2_mem_reg_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_wb_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_wb_reg_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "fwd_a",
+          "direction": "output",
+          "width": 2
+        },
+        {
+          "name": "fwd_b",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "id": "hazard_detection_unit",
+      "title": "hazard_detection_unit",
+      "category": "units",
+      "vhdlFile": "src/hazard_detection_unit.vhd",
+      "stage": "ID",
+      "description": "3-stage Load-Use detection, W8_IMM32 wait, SWAP refetch, RET/RTI in-pipe squash, and stage flush matrix.",
+      "schematic": "data/schematics/hazard_detection_unit.json",
+      "stats": {
+        "ports": 32,
+        "cells": 1,
+        "nets": 32,
+        "edges": 32,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "f2_invalid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "w8_imm32",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "is_swp",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "uncond_jump_call",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hlt_halted",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_wb_ret",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cu_ret_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "id_ex1_ret_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_ret_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_ret_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "if_id_a",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "if_id_b",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "read_a",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "read_b",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "id_ex1_mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "id_ex1_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex1_ex2_mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex1_ex2_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ex2_mem_mem_to_reg",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_d",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "stall_id",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "redirect_active",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "refetch",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "pc_f2_en",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "f2_flush_d",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flush_if_id",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flush_id_ex1",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flush_ex1_ex2",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flush_ex2_mem",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "flush_mem_wb",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "hlt_fsm",
+      "title": "hlt_fsm",
+      "category": "units",
+      "vhdlFile": "src/hlt_fsm.vhd",
+      "stage": "ID",
+      "description": "1-FF Mealy HLT controller: freezes PC & IF/ID on non-speculative HLT until rst_eff.",
+      "schematic": "data/schematics/hlt_fsm.json",
+      "stats": {
+        "ports": 8,
+        "cells": 1,
+        "nets": 8,
+        "edges": 8,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "is_hlt",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "conditional_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_wb_ret",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hlt_en",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "hlt_pc_en",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "halted",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "int_unit",
+      "title": "int_unit",
+      "category": "units",
+      "vhdlFile": "src/int_unit.vhd",
+      "stage": "F1/F2",
+      "description": "HWINT PENDING FF, clean-boundary injection guard, vector lookup (M[1/2/3]), and MemoryOP retry.",
+      "schematic": "data/schematics/int_unit.json",
+      "stats": {
+        "ports": 13,
+        "cells": 1,
+        "nets": 13,
+        "edges": 13,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "hw_int",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "f2_inst",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "ifid_inst",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "hwint_exist",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "ex2_mem_hwint",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "f2_invalid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "imm32_valid",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "halted",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "inject_hwint",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "is_int",
+          "direction": "output",
+          "width": 1
+        },
+        {
+          "name": "int_index",
+          "direction": "output",
+          "width": 2
+        }
+      ]
+    },
+    {
+      "id": "rst_fsm",
+      "title": "rst_fsm",
+      "category": "units",
+      "vhdlFile": "src/rst_fsm.vhd",
+      "stage": "CTRL",
+      "description": "3-state Moore FSM (Wait_M0 -> Load_PC -> RUN) stretching async active-low rst for 2-edge M10K reset.",
+      "schematic": "data/schematics/rst_fsm.json",
+      "stats": {
+        "ports": 3,
+        "cells": 1,
+        "nets": 3,
+        "edges": 3,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst_eff",
+          "direction": "output",
+          "width": 1
+        }
+      ]
+    },
+    {
+      "id": "sp_unit",
+      "title": "sp_unit",
+      "category": "units",
+      "vhdlFile": "src/sp_unit.vhd",
+      "stage": "MEM",
+      "description": "12-bit Stack Pointer (init 4095) with shared add/sub for pre-increment POP/RET/RTI and post-decrement PUSH/CALL/INT.",
+      "schematic": "data/schematics/sp_unit.json",
+      "stats": {
+        "ports": 6,
+        "cells": 1,
+        "nets": 6,
+        "edges": 6,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "stack_op",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "func0",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "sp_addr",
+          "direction": "output",
+          "width": 12
+        },
+        {
+          "name": "sp_out",
+          "direction": "output",
+          "width": 12
+        }
+      ]
+    },
+    {
+      "id": "ccr_reg",
+      "title": "ccr_reg",
+      "category": "units",
+      "vhdlFile": "src/ccr_reg.vhd",
+      "stage": "EX1/EX2",
+      "description": "3-bit condition code register {C, N, Z} with ALU/SETC updates, EX2 branch clearing, and RTI restore.",
+      "schematic": "data/schematics/ccr_reg.json",
+      "stats": {
+        "ports": 13,
+        "cells": 1,
+        "nets": 13,
+        "edges": 13,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "z_in",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "n_in",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "c_in",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "setc",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rti_flags",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "mem_wb_rti",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "flag_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "carry_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "cond_jump",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "jump_func",
+          "direction": "input",
+          "width": 2
+        },
+        {
+          "name": "ccr_out",
+          "direction": "output",
+          "width": 3
+        }
+      ]
+    },
+    {
+      "id": "register_file",
+      "title": "register_file",
+      "category": "units",
+      "vhdlFile": "src/register_file.vhd",
+      "stage": "ID/WB",
+      "description": "8x32-bit GPR file: falling_edge(clk) write (1st half WB) + combinational read (2nd half ID), async active-low rst.",
+      "schematic": "data/schematics/register_file.json",
+      "stats": {
+        "ports": 9,
+        "cells": 1,
+        "nets": 9,
+        "edges": 9,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "rst",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "reg_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "read_addr1",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "read_addr2",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "write_addr",
+          "direction": "input",
+          "width": 3
+        },
+        {
+          "name": "write_data",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "read_data1",
+          "direction": "output",
+          "width": 32
+        },
+        {
+          "name": "read_data2",
+          "direction": "output",
+          "width": 32
+        }
+      ]
+    },
+    {
+      "id": "memory",
+      "title": "memory",
+      "category": "units",
+      "vhdlFile": "src/memory.vhd",
+      "stage": "F1/MEM",
+      "description": "4096x32-bit unified Von-Neumann synchronous M10K RAM (1-cycle sync read/write; TEXTIO init stripped for synthesis).",
+      "schematic": "data/schematics/memory.json",
+      "stats": {
+        "ports": 6,
+        "cells": 1,
+        "nets": 6,
+        "edges": 6,
+        "submodules": [],
+        "blackboxes": [],
+        "cellBreakdown": {
+          "preview_block": 1
+        }
+      },
+      "ports": [
+        {
+          "name": "clk",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_read",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "mem_write",
+          "direction": "input",
+          "width": 1
+        },
+        {
+          "name": "address",
+          "direction": "input",
+          "width": 12
+        },
+        {
+          "name": "write_data",
+          "direction": "input",
+          "width": 32
+        },
+        {
+          "name": "read_data",
+          "direction": "output",
+          "width": 32
+        }
+      ]
+    }
+  ]
+}

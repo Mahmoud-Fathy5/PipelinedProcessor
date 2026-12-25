@@ -5,7 +5,7 @@ use std.textio.all;
 
 -- Unified Von-Neumann memory: 4096 words x 32 bits, single port, word-addressed
 -- (address 0..4095), synchronous read and write. Shared by instruction fetch
--- and data/stack accesses (docs/diagram_documentation.md sections 2, 6, 7).
+-- and data/stack accesses (docs/master/architecture.md sections 2, 6, 7).
 --
 -- Ports are the diagram "Mem" block signals (Address, WriteData, MemWrite,
 -- MemRead, ReadData) in the snake_case style used in src/ (cf. StackOp ->
@@ -14,12 +14,12 @@ use std.textio.all;
 --   mem_read = '0'  : read_data holds its previous value
 --   mem_write = '1' : ram(address) <= write_data on rising_edge(clk)
 -- Both enables are active-high. There is deliberately NO reset port: the
--- required M10K template (agents/VHDL_STYLE_GUIDE.md) clocks with
+-- required M10K template clocks with
 -- process(clk) only, and memory contents must survive a processor reset
--- (reset loads PC <= M[0]; see RST_FSM in diagram_documentation.md 7.2).
+-- (reset loads PC <= M[0]; see RST_FSM in docs/master/architecture.md 7.2).
 --
 -- MemoryOP is not a memory port. It is the CU/pipeline signal
--- MemoryOP = MemRead OR MemWrite (docs/instructions.md section 4) that
+-- MemoryOP = MemRead OR MemWrite (docs/instructions/instructions.md section 4) that
 -- drives the upstream muxes: MemoryOP = 0 (fetch/reset/idle) forces
 -- mem_read = '1', mem_write = '0' at this port; MemoryOP = 1 passes the
 -- MEM-stage MemRead/MemWrite through. The CU equations make MemRead and
@@ -31,7 +31,7 @@ use std.textio.all;
 -- INIT_FILE loads an assembler .mem image (one 8-hex-digit word per line,
 -- dense from address 0; see asm/assembler.py format_mem) in simulation:
 -- empty string (default) leaves the RAM all-zero, i.e. NOP words
--- (docs/instructions.md: "Uninitialized memory and pipeline bubbles are
+-- (docs/instructions/instructions.md: "Uninitialized memory and pipeline bubbles are
 -- NOPs"). The file read is simulation-only (-- synthesis translate_off):
 -- Quartus cannot elaborate TEXTIO file loops (its elaboration limit
 -- aborts unguarded file reads), so synthesis always zero-initialises this

@@ -5,7 +5,7 @@ use ieee.numeric_std.all;
 -- Combinational Hazard Detection Unit.
 -- Handles 3-stage Load-Use detection (ID/EX1, EX1/EX2, EX2/MEM), Word-2/vector wait
 -- (w8_imm32), SWAP re-fetch, RET/RTI in-pipe squash, control redirects, HLT bubble,
--- and active-low reset (rst = '0') pipeline flushes per docs/hazard_detection_unit.md.
+-- and active-low reset (rst = '0') pipeline flushes per docs/units/hazard_detection_unit.md.
 entity hazard_detection_unit is
     port(
         rst                : in  std_logic; -- active-low reset (RST_eff, active when '0')

@@ -6,11 +6,10 @@ Translates `.asm` assembly programs into 32-bit memory images in `.mem`,
 format.
 
 ISA & encoding specification source of truth:
-    - docs/instructions.md
-    - docs/control_unit.md
-    - docs/diagram_documentation.md
-    - docs/control_signals.xlsx
-    - docs/phase1.tex
+    - docs/instructions/instructions.md
+    - docs/units/control_unit.md
+    - docs/master/architecture.md
+    - docs/units/control_signals.xlsx
 
 Universal Word 1 layout (32 bits):
     [31:27] OPCODE   (5 bits)
@@ -637,7 +636,7 @@ def encode_instruction(
         return [encode_word1(spec.opcode, spec.func, reg_a=reg, reg_d=reg)]
 
     if form == SyntaxForm.R_D_B:
-        # MOV Rdst, Rsrc (matches docs/Architecture_Project_F26.md & docs/instructions.md):
+        # MOV Rdst, Rsrc (matches docs/master/Architecture_Project_F26.md & docs/instructions/instructions.md):
         # first operand is D/dest, second is B/source.
         _expect_operand_count(item, 2)
         reg_d = parse_register(item.operands[0], ln, raw)
@@ -645,7 +644,7 @@ def encode_instruction(
         return [encode_word1(spec.opcode, spec.func, reg_b=reg_b, reg_d=reg_d)]
 
     if form == SyntaxForm.R_B_D:
-        # SWAP Rsrc, Rdst per docs/instructions.md §1.2:
+        # SWAP Rsrc, Rdst per docs/instructions/instructions.md §1.2:
         # first operand is B/source, second is D/dest.
         _expect_operand_count(item, 2)
         reg_b = parse_register(item.operands[0], ln, raw)
@@ -998,7 +997,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--hex",
         action="store_true",
-        help="Interpret unprefixed integer literals as hexadecimal (for official TestCases/*.asm)",
+        help="Interpret unprefixed integer literals as hexadecimal (for official asm/testcases/*.asm)",
     )
     return parser
 

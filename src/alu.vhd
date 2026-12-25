@@ -2,7 +2,7 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 
--- EX1 ALU, driven directly by FUNC[2:0] (see docs/instructions.md section 3.1).
+-- EX1 ALU, driven directly by FUNC[2:0] (see docs/instructions/instructions.md section 3.1).
 --   000 A + B      (ADD, IADD)     Z N C
 --   001 A - B      (SUB, CMP)      Z N C   C = adder carry-out of A + ~B + 1 (C=1 : no borrow)
 --   010 A + 1      (INC)           Z N C

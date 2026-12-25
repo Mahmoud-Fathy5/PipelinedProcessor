@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CMPS 301 — 6-Stage Pipelined Processor · Architecture &amp; RTL Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- Pinned d3-hwschematic@0.1.6 stylesheet -->
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/npm/d3-hwschematic@0.1.6/dist/d3-hwschematic.css"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span>6S</span>
+        </div>
+        <div class="brand-text">
+          <h1>Pipelined Von-Neumann RISC Processor</h1>
+          <div class="spec-pills">
+            <span class="pill">4096×32 M10K</span>
+            <span class="pill">R0–R7 · 32b</span>
+            <span class="pill">554 ALMs</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="primary-tabs" role="tablist" aria-label="Main sections">
+        <button
+          id="tab-btn-arch"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-arch"
+          data-tab="arch"
+        >
+          <span class="tab-idx">01</span>
+          <span>Architecture &amp; Walkthroughs</span>
+        </button>
+        <button
+          id="tab-btn-rtl"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-rtl"
+          data-tab="rtl"
+        >
+          <span class="tab-idx">02</span>
+          <span>Synthesized RTL Explorer</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle Dark / Light theme" aria-label="Toggle theme">
+          <span id="theme-icon">☀</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: ARCHITECTURE & WALKTHROUGHS ==================== -->
+      <section id="panel-arch" class="tab-panel active" role="tabpanel" aria-labelledby="tab-btn-arch">
+        <div class="subnav-bar">
+          <div class="subnav-pills" role="tablist" aria-label="Architecture views">
+            <button class="subnav-btn active" data-subview="overview">Master Pipeline (Archify)</button>
+            <button class="subnav-btn" data-subview="instructions">Instruction Flows (9)</button>
+            <button class="subnav-btn" data-subview="hazards">Hazard Walkthroughs (5)</button>
+            <button class="subnav-btn" data-subview="fsms">FSM Diagrams &amp; Simulators</button>
+          </div>
+        </div>
+
+        <!-- Sub-view 1: Master Pipeline Overview (Custom Interactive Datapath + Archify Diagrams) -->
+        <div id="subview-overview" class="subview active">
+          <div class="archify-toolbar">
+            <div class="filter-group" aria-label="Overview mode">
+              <button class="chip active" id="overview-mode-custom">Interactive Datapath (Custom)</button>
+              <button class="chip" id="overview-mode-archify">Archify Diagrams (8)</button>
+            </div>
+            <div class="tool-group">
+              <button class="jump-btn" type="button" onclick="window.SiteApp.switchToRtlUnit('processor')">RTL: processor →</button>
+              <button class="jump-btn" type="button" onclick="window.SiteApp.switchToRtlUnit('fetch_stage')">RTL: fetch_stage →</button>
+              <button class="jump-btn" type="button" onclick="window.SiteApp.switchToRtlUnit('memory')">RTL: memory →</button>
+            </div>
+          </div>
+
+          <!-- Custom Interactive Master Pipeline (default) -->
+          <div id="overview-custom-wrap" class="overview-mode-wrap">
+            <div class="workspace-split">
+              <div class="canvas-pane">
+                <div class="canvas-toolbar">
+                  <div class="filter-group" aria-label="Signal layers">
+                    <button class="chip active" data-layer="all">All Paths</button>
+                    <button class="chip" data-layer="fetch">Fetch (F1/F2)</button>
+                    <button class="chip" data-layer="data">Data &amp; Forwarding</button>
+                    <button class="chip" data-layer="mem">Memory &amp; Stack</button>
+                    <button class="chip" data-layer="branch">Branches &amp; Redirects</button>
+                    <button class="chip" data-layer="int">Interrupts &amp; Reset</button>
+                  </div>
+                  <div class="tool-group">
+                    <input id="arch-search" class="search-input" type="search" placeholder="Find block (e.g. ALU, SP, MEM, INT)..." />
+                    <button id="arch-zoom-in" class="tool-btn" title="Zoom In">+</button>
+                    <button id="arch-zoom-out" class="tool-btn" title="Zoom Out">−</button>
+                    <button id="arch-zoom-fit" class="tool-btn" title="Reset View">Fit</button>
+                    <button id="arch-export-svg" class="tool-btn" title="Export SVG">SVG</button>
+                  </div>
+                </div>
+                <div id="master-svg-wrap" class="svg-stage">
+                  <svg id="master-svg" viewBox="0 0 1260 700" xmlns="http://www.w3.org/2000/svg"></svg>
+                  <div id="master-tooltip" class="master-tooltip hidden"></div>
+                  <div class="stage-legend">
+                    <span><i class="lg-swatch lg-f1"></i>F1/F2 Fetch</span>
+                    <span><i class="lg-swatch lg-data"></i>Data / Fwd</span>
+                    <span><i class="lg-swatch lg-mem"></i>Mem / Stack</span>
+                    <span><i class="lg-swatch lg-branch"></i>Branch / Redirect</span>
+                    <span><i class="lg-swatch lg-int"></i>INT / Reset</span>
+                    <span><i class="lg-swatch lg-reg"></i>Pipeline Reg</span>
+                    <span>Hover block/wire to trace · Click to inspect</span>
+                  </div>
+                </div>
+              </div>
+
+              <aside id="arch-inspector" class="inspector-pane">
+                <div class="inspector-head">
+                  <span id="insp-badge" class="badge">OVERVIEW</span>
+                  <h2 id="insp-title">Click any block to inspect</h2>
+                  <p id="insp-file" class="mono muted">src/processor.vhd</p>
+                </div>
+                <div id="insp-body" class="inspector-body"></div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- Existing Archify 8-Diagram Viewer -->
+          <div id="overview-archify-wrap" class="overview-mode-wrap hidden">
+            <div class="archify-toolbar">
+              <div class="filter-group" id="archify-picker" aria-label="Archify diagrams">
+                <button class="chip active" data-src="archify/master-pipeline.html">Master Pipeline</button>
+                <button class="chip" data-src="archify/flow-instructions.html">Instruction Flow</button>
+                <button class="chip" data-src="archify/hazard-von-neumann.html">MEM vs F1</button>
+                <button class="chip" data-src="archify/hazard-load-use.html">Load-Use Stall</button>
+                <button class="chip" data-src="archify/hazard-regfile-movs.html">RegFile &amp; MOVS</button>
+                <button class="chip" data-src="archify/hazard-hwint-retry.html">HWINT Retry</button>
+                <button class="chip" data-src="archify/fsm-rst.html">RST_FSM</button>
+                <button class="chip" data-src="archify/fsm-hlt.html">HLT FSM</button>
+              </div>
+              <div class="tool-group">
+                <a id="archify-open-link" class="tool-btn" href="archify/master-pipeline.html" target="_blank" rel="noopener">Open Standalone ↗</a>
+              </div>
+            </div>
+            <div class="archify-frame-wrap">
+              <iframe id="archify-master-frame" class="archify-frame" src="archify/master-pipeline.html" title="Archify Master Pipeline Diagram"></iframe>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-view 2: Instruction-Flow Walkthroughs -->
+        <div id="subview-instructions" class="subview">
+          <div class="archify-toolbar">
+            <div class="filter-group">
+              <button class="chip active" id="inst-mode-stepper">Cycle-by-Cycle Stepper (9 Groups)</button>
+              <button class="chip" id="inst-mode-archify">Archify Full Flow Diagram</button>
+            </div>
+            <div class="tool-group">
+              <a class="tool-btn" href="archify/flow-instructions.html" target="_blank" rel="noopener">Open Flow Diagram ↗</a>
+            </div>
+          </div>
+          <div id="inst-archify-wrap" class="archify-frame-wrap hidden">
+            <iframe class="archify-frame" src="archify/flow-instructions.html" title="Archify Instruction Flow Diagram"></iframe>
+          </div>
+          <div id="inst-stepper-wrap" class="walkthrough-layout">
+            <aside class="selector-sidebar">
+              <div class="sidebar-label">Instruction Groups (9)</div>
+              <div id="inst-group-list" class="item-list"></div>
+            </aside>
+            <div class="walkthrough-main">
+              <div class="wt-header">
+                <div>
+                  <div class="wt-kicker" id="inst-wt-kicker">GROUP A</div>
+                  <h2 id="inst-wt-title">1-Word ALU</h2>
+                  <p id="inst-wt-desc" class="muted"></p>
+                </div>
+                <div id="inst-variant-bar" class="variant-pills"></div>
+              </div>
+
+              <div class="stepper-bar">
+                <div class="stepper-controls">
+                  <button id="inst-prev" class="tool-btn">◀ Prev</button>
+                  <button id="inst-play" class="tool-btn primary">▶ Play</button>
+                  <button id="inst-next" class="tool-btn">Next ▶</button>
+                  <button id="inst-reset" class="tool-btn">Reset</button>
+                </div>
+                <div id="inst-cycle-pills" class="cycle-pills"></div>
+              </div>
+
+              <div class="wt-visual-card">
+                <svg id="inst-pipeline-svg" viewBox="0 0 1120 205" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div id="inst-step-callout" class="step-callout"></div>
+              </div>
+
+              <div class="wt-bottom-grid">
+                <div class="card">
+                  <div class="card-title">Pipeline Space-Time Matrix <span class="muted">(2-Cycle Fetch: F1 + F2)</span></div>
+                  <div id="inst-matrix" class="matrix-wrap"></div>
+                </div>
+                <div class="card">
+                  <div class="card-title">Active Cycle Control &amp; Datapath Signals</div>
+                  <div id="inst-signals" class="signals-wrap"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-view 3: Hazard-Handling Walkthroughs -->
+        <div id="subview-hazards" class="subview">
+          <div class="walkthrough-layout">
+            <aside class="selector-sidebar">
+              <div class="sidebar-label">Hazard Scenarios (5)</div>
+              <div id="haz-group-list" class="item-list"></div>
+            </aside>
+            <div class="walkthrough-main">
+              <div class="wt-header">
+                <div>
+                  <div class="wt-kicker" id="haz-wt-kicker">STRUCTURAL S1</div>
+                  <h2 id="haz-wt-title">Von-Neumann MemoryOP Collision</h2>
+                  <p id="haz-wt-desc" class="muted"></p>
+                </div>
+                <div class="tool-group">
+                  <span id="haz-penalty-badge" class="badge warn"></span>
+                  <button class="chip active" id="haz-mode-archify">Archify Diagram</button>
+                  <button class="chip" id="haz-mode-stepper">Cycle Stepper</button>
+                </div>
+              </div>
+
+              <div id="haz-archify-panel" class="card archify-embed-card">
+                <div class="archify-embed-head">
+                  <span class="mono muted" id="haz-archify-label">archify/hazard-von-neumann.html</span>
+                  <a id="haz-archify-link" class="tool-btn" href="archify/hazard-von-neumann.html" target="_blank" rel="noopener">Open Standalone ↗</a>
+                </div>
+                <iframe id="haz-archify-frame" class="archify-frame-sm" src="archify/hazard-von-neumann.html" title="Archify Hazard Sequence Diagram"></iframe>
+              </div>
+
+              <div id="haz-stepper-panel" class="hidden">
+                <div class="stepper-bar">
+                  <div class="stepper-controls">
+                    <button id="haz-prev" class="tool-btn">◀ Prev</button>
+                    <button id="haz-play" class="tool-btn primary">▶ Play</button>
+                    <button id="haz-next" class="tool-btn">Next ▶</button>
+                    <button id="haz-reset" class="tool-btn">Reset</button>
+                  </div>
+                  <div id="haz-cycle-pills" class="cycle-pills"></div>
+                </div>
+
+                <div class="wt-visual-card" style="margin-top:12px;">
+                  <svg id="haz-pipeline-svg" viewBox="0 0 1120 205" xmlns="http://www.w3.org/2000/svg"></svg>
+                  <div id="haz-step-callout" class="step-callout"></div>
+                </div>
+
+                <div class="wt-bottom-grid" style="margin-top:12px;">
+                  <div class="card">
+                    <div class="card-title">Hazard Timeline Matrix <span class="muted">(MEM collides ONLY with F1!)</span></div>
+                    <div id="haz-matrix" class="matrix-wrap"></div>
+                  </div>
+                  <div class="card">
+                    <div class="card-title">Resolution Signals &amp; Hardware Action</div>
+                    <div id="haz-signals" class="signals-wrap"></div>
+                  </div>
+                </div>
+                <div id="haz-extra-card" class="card hidden" style="margin-top:12px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-view 4: Interactive FSM Diagrams & Simulators -->
+        <div id="subview-fsms" class="subview">
+          <div class="archify-toolbar">
+            <div class="filter-group">
+              <button class="chip active" id="fsm-mode-archify">Archify Lifecycle Diagrams</button>
+              <button class="chip" id="fsm-mode-sim">Live Clock / Input Simulators</button>
+            </div>
+            <div class="tool-group">
+              <a class="tool-btn" href="archify/fsm-rst.html" target="_blank" rel="noopener">RST_FSM ↗</a>
+              <a class="tool-btn" href="archify/fsm-hlt.html" target="_blank" rel="noopener">HLT FSM ↗</a>
+            </div>
+          </div>
+          <div id="fsm-archify-grid" class="fsm-archify-grid">
+            <iframe class="archify-frame" src="archify/fsm-rst.html" title="Archify RST_FSM Lifecycle Diagram"></iframe>
+            <iframe class="archify-frame" src="archify/fsm-hlt.html" title="Archify HLT FSM Lifecycle Diagram"></iframe>
+          </div>
+          <div id="fsm-sim-grid" class="fsm-grid hidden">
+            <!-- RST_FSM -->
+            <div class="card fsm-card">
+              <div class="fsm-head">
+                <div>
+                  <span class="badge int">MOORE · 2 FFs · ASYNC rst='0'</span>
+                  <h2>RST_FSM <span class="mono muted">(src/rst_fsm.vhd)</span></h2>
+                  <p class="muted">Stretches external active-low reset so synchronous M10K reads <code>M[0]</code> on edge 1 and <code>PC</code> latches <code>M[0]</code> on edge 2.</p>
+                </div>
+                <span id="rst-state-pill" class="state-pill">Wait_M0</span>
+              </div>
+              <svg id="rst-fsm-svg" class="fsm-svg" viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div class="fsm-controls">
+                <label class="toggle-chip">
+                  <input id="rst-in-rst" type="checkbox" checked />
+                  <span><code>rst = '0'</code> (External Reset Active)</span>
+                </label>
+                <div class="btn-row">
+                  <button id="rst-step-clk" class="tool-btn primary">↑ Clock Edge</button>
+                  <button id="rst-pulse" class="tool-btn">Short Sub-Cycle Pulse</button>
+                  <button id="rst-reset-sim" class="tool-btn">Reset Sim</button>
+                </div>
+              </div>
+              <div id="rst-outputs" class="fsm-readout"></div>
+            </div>
+
+            <!-- HLT FSM -->
+            <div class="card fsm-card">
+              <div class="fsm-head">
+                <div>
+                  <span class="badge branch">MEALY · 1 FF · SYNC rst_eff</span>
+                  <h2>HLT FSM <span class="mono muted">(src/hlt_fsm.vhd)</span></h2>
+                  <p class="muted">Immediately freezes <code>PC</code> and <code>IF/ID</code> on a non-speculative <code>HLT</code> while older instructions drain to WB. Only <code>rst_eff</code> exits.</p>
+                </div>
+                <span id="hlt-state-pill" class="state-pill">RUNNING</span>
+              </div>
+              <svg id="hlt-fsm-svg" class="fsm-svg" viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg"></svg>
+              <div class="fsm-controls">
+                <div class="toggle-grid">
+                  <label class="toggle-chip"><input id="hlt-in-ishlt" type="checkbox" /><span><code>is_hlt</code></span></label>
+                  <label class="toggle-chip"><input id="hlt-in-cj" type="checkbox" /><span><code>conditional_jump</code></span></label>
+                  <label class="toggle-chip"><input id="hlt-in-ret" type="checkbox" /><span><code>mem_wb_ret</code></span></label>
+                  <label class="toggle-chip"><input id="hlt-in-rsteff" type="checkbox" /><span><code>rst_eff</code></span></label>
+                </div>
+                <div class="btn-row">
+                  <button id="hlt-step-clk" class="tool-btn primary">↑ Clock Edge</button>
+                  <button id="hlt-reset-sim" class="tool-btn">Reset Sim</button>
+                </div>
+              </div>
+              <div id="hlt-outputs" class="fsm-readout"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: SYNTHESIZED RTL EXPLORER ==================== -->
+      <section id="panel-rtl" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-rtl">
+        <div class="rtl-layout">
+          <aside class="rtl-sidebar">
+            <div class="rtl-sidebar-top">
+              <div class="sidebar-label">VHDL Entities (<span id="rtl-unit-count">24</span>)</div>
+              <input id="rtl-unit-search" class="search-input full" type="search" placeholder="Filter entities..." />
+            </div>
+            <div id="rtl-unit-list" class="rtl-unit-list"></div>
+          </aside>
+
+          <div class="rtl-main">
+            <div class="rtl-toolbar">
+              <div class="rtl-title-group">
+                <span id="rtl-source-badge" class="badge">Loading…</span>
+                <h2 id="rtl-unit-title">processor</h2>
+                <span id="rtl-unit-stage" class="pill">TOP</span>
+              </div>
+              <div class="tool-group">
+                <input id="rtl-net-search" class="search-input" type="search" placeholder="Highlight net / block..." />
+                <button id="rtl-zoom-in" class="tool-btn" title="Zoom In">+</button>
+                <button id="rtl-zoom-out" class="tool-btn" title="Zoom Out">−</button>
+                <button id="rtl-zoom-fit" class="tool-btn" title="Fit Schematic">Fit</button>
+                <button id="rtl-expand-all" class="tool-btn" title="Expand Submodules">Expand</button>
+                <button id="rtl-collapse-all" class="tool-btn" title="Collapse Submodules">Collapse</button>
+                <button id="rtl-export-svg" class="tool-btn" title="Download SVG">SVG</button>
+              </div>
+            </div>
+
+            <div id="rtl-banner" class="rtl-banner hidden"></div>
+            <div class="rtl-body-split">
+              <div class="rtl-canvas-wrap">
+                <div id="rtl-loading" class="rtl-loading">
+                  <div class="spinner"></div>
+                  <span>Running ELK layout via <code>d3-hwschematic</code>…</span>
+                </div>
+                <svg id="rtl-svg"></svg>
+                <div class="stage-legend">
+                  <span><i class="lg-swatch lg-sub"></i>Submodule (click to expand)</span>
+                  <span><i class="lg-swatch lg-bb"></i>Blackbox (M10K / RegFile)</span>
+                  <span><i class="lg-swatch lg-ff"></i>Register / FF</span>
+                  <span><i class="lg-swatch lg-op"></i>Operator / Gate</span>
+                  <span>Hover net to trace · Click net to lock highlight</span>
+                </div>
+              </div>
+
+              <aside class="rtl-inspector">
+                <div class="inspector-head">
+                  <span class="badge">UNIT DETAILS</span>
+                  <h3 id="rtl-insp-name">processor</h3>
+                  <p id="rtl-insp-file" class="mono muted">src/processor.vhd</p>
+                </div>
+                <div id="rtl-insp-body" class="inspector-body"></div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Pinned compatible runtime for d3-hwschematic@0.1.6 -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@6.7.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/elkjs@0.7.1/lib/elk.bundled.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3-hwschematic@0.1.6/dist/d3-hwschematic.js"></script>
+
+  <script src="arch_explorer.js"></script>
+  <script src="rtl_explorer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
